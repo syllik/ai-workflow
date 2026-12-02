@@ -4,7 +4,7 @@ Roles reference capability tiers, not model names. A model name never grants a r
 
 - `frontier` — only on the owner's explicit request: a new product spec, a hard audit or synthesis. Never orchestrates or executes; may use read-only `fast` subagents.
 - `deep` — architecture and spec review, high-risk review (money, auth, security, data loss), debugging after a `standard` attempt failed.
-- `standard` — every orchestrator session (plan approved or not), Executor, normal review.
+- `standard` — every orchestrator session (plan approved or not), Executor, normal review. Review is never `routine` or `fast`.
 - `routine` — reports, docs and copy edits, mechanical edits from an exact spec; never an orchestrator. Tiers grant no authority: GitHub/Issues/Projects mutations stay with the roles and task authority defined in `global/core.md` and `global/publisher.md`, never with a subagent.
 - `fast` — search, reading, running tests, summarizing logs; never writes code.
 
