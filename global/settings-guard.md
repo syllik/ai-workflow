@@ -1,0 +1,142 @@
+# Global settings guard
+
+Structural limits for Claude Code sessions and their subagents (Issue #97). Add them to
+`~/.claude/settings.json` after this file is merged; keep `~/.claude` in sync with this file.
+
+## Deny rules
+
+Rule syntax: https://code.claude.com/docs/en/permissions. `Read(...)` uses gitignore patterns:
+`~/` is the home directory, and a bare file name such as `.env` matches at any depth under the
+current directory. A `!` pattern carves its matches out of the rules listed before it in the
+same settings file, so `Read(!*.example)` keeps `.env.example` files readable and editable. In
+`Bash(...)`, `*` matches any text, and a deny rule applies to every subcommand of a compound
+command.
+
+```json
+{
+  "permissions": {
+    "deny": [
+      "Read(~/.ssh/**)",
+      "Read(.env)",
+      "Read(.env.*)",
+      "Read(.envrc)",
+      "Read(!*.example)",
+      "Read(~/.aws/**)",
+      "Read(~/.config/gh/hosts.yml)",
+      "Read(~/.git-credentials)",
+      "Read(~/.gnupg/**)",
+      "Read(~/.kube/**)",
+      "Read(~/.netrc)",
+      "Read(~/.npmrc)",
+      "Read(~/.docker/config.json)",
+      "Bash(git push --force*)",
+      "Bash(git push -f*)",
+      "Bash(git push * --force*)",
+      "Bash(git push * -f*)",
+      "Bash(git push --delete*)",
+      "Bash(git push -d *)",
+      "Bash(git push * --delete*)",
+      "Bash(git push * -d *)",
+      "Bash(git push * +*)",
+      "Bash(gh auth token*)",
+      "Bash(git credential*)"
+    ]
+  }
+}
+```
+
+`Bash(git push * +*)` blocks force pushes written as a `+refspec`. `Bash(git credential*)` also
+covers helpers such as `git credential-osxkeychain get`.
+
+Limits: Bash rules match the command text only, not every way to run a program. Main-session
+forms such as `git -C . push --force` or `cd repo && git push origin :branch` are not covered by
+these rules, and the guard hook below checks subagent calls only; for the main session they
+remain written rules and review. Refspec deletes such as `git push origin :branch` have no deny
+rule: a pattern ending in `:*` is the documented trailing-wildcard form, so `Bash(git push * :*)`
+would block every `git push` with arguments.
+
+## Subagent guard hook
+
+`hooks/subagent-guard.mjs` denies, when the hook input carries `agent_id` (a subagent caller):
+`git push`; every `gh` command except read actions (`view`, `list`, `status`, `diff`, `checks`,
+`search`, `watch`, `checkout`, `clone`, `download`, any action ending in `-list`, help directly
+after the group or action, `gh help`, `gh auth status`); `gh api` calls with a write method, with
+fields and no explicit `GET`/`HEAD`, or a GraphQL mutation or uninspectable query (`--input`,
+`query=@file`); MCP write tools: any `_`-separated word of the tool part after
+`mcp__<server>__` is one of `send`, `reply`, `forward`, `create`, `update`, `delete`, `set`,
+`edit`, `buy`, `batch`, `add`, `merge`, `push`, `fork`, `request`, `run`, `rerun`, `cancel`,
+`submit`, `assign`, `dismiss`, `star`, `unstar`, `start`, `stop`, `archive`, `bind`, `unbind`,
+`write` or `open` (this covers `start_session`, `send_message`, `set_auto_merge` and
+`open_terminal_tab`), unless the tool is a read (first word `get`, `list`, `read`, `search`,
+`find`, `query`, `count`, `aggregate`, `fetch`, `describe`, `view`, `whoami` or `wait`, or last
+word `read`, and not an `x_or_y` tool such as `get_or_create_drive`), and except the local
+`mcp__ccd_turn__*` UI tools; `mcp__terminal__run_in_terminal` calls whose `command` fails the
+same Bash check (or has no `command`); and commands nested deeper than 8 levels
+(uninspectable). Bash commands are split by a quote-aware tokenizer that also checks `$(...)`,
+backtick bodies, `sh|bash|zsh -c` strings, `eval` and `env -S`; here-document bodies are skipped
+up to their delimiter line (with an unquoted delimiter only their `$(...)` and backtick bodies are
+checked), and `$'...'` honours backslash escapes. Main-session calls pass.
+
+Copy the hook to `~/.claude/hooks/` and register it; re-copy it after each merge that changes
+it. Do not symlink it into a working tree: with `"onFailure": "block"`, a broken edit there
+blocks every Bash and MCP call in every session. Recovery: the `Edit` tool is not matched by the
+hook, so remove or fix the registration in `~/.claude/settings.json` with `Edit` or by hand.
+Use an absolute `node` path:
+the desktop app's hook PATH may not contain `node`, and a hook that fails to start would
+otherwise let every call through. `"onFailure": "block"` blocks the tool call when the hook
+fails to start, crashes or times out (Claude Code v2.1.295 or later; see "Block the action when
+a hook fails" in https://code.claude.com/docs/en/hooks). `timeout` is in seconds.
+
+```json
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|mcp__.*",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"/opt/homebrew/bin/node\" \"$HOME/.claude/hooks/subagent-guard.mjs\"",
+            "timeout": 10,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ]
+  }
+}
+```
+
+Adjust the `node` path if `which node` differs on the machine.
+
+### Post-install smoke check
+
+1. Direct check: `echo '{"agent_id":"smoke","tool_name":"Bash","tool_input":{"command":"git push"}}' | /opt/homebrew/bin/node ~/.claude/hooks/subagent-guard.mjs`
+   prints a JSON `deny` decision; the same input without `agent_id` prints nothing.
+2. In a new session, ask a subagent to run `git push --dry-run` in a repository with a remote:
+   the call must be denied with a `subagent-guard` reason.
+3. In the main session, run `git push --dry-run`: it must pass (no hook denial).
+
+If step 2 is not denied, the hook is not running; fix the registration before relying on it.
+
+### Coverage
+
+- Subagents started with the Agent tool, including in-process teammates, carry `agent_id` and
+  are guarded.
+- Agents started with `isolation: "remote"` and cloud sessions do not load
+  `~/.claude/settings.json`, so neither the deny rules nor this hook apply there.
+- A subagent can still reach an unguarded main session through `claude -p` or other routes the
+  hook cannot see; `start_session`, `send_message` and `run_in_terminal` are denied for
+  subagents, the rest remains a written rule.
+- Values built at run time (for example `g=git; $g push`) are not resolved; the hook is a guard
+  against mistakes, not a sandbox.
+- Commands run by other programs are not seen: `find ... -exec git push`, `xargs` with
+  constructed arguments (`echo push | xargs git`) and git aliases that push.
+- Browser automation (`mcp__Claude_Browser__*`, `mcp__claude-in-chrome__*`) and computer-use
+  (`mcp__computer-use__*`) tools are not covered; a write made by clicking or typing in a page or
+  app is not detected (only tool names that contain a write verb, such as `tabs_create`, are
+  denied).
+
+## Sandbox
+
+The Claude Code sandbox trial for `executor` subagents is deferred (#97 follow-up).
