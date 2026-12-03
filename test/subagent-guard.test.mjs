@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 
 const hook = fileURLToPath(new URL('../hooks/subagent-guard.mjs', import.meta.url));
 const subagent = { agent_id: 'agent-123', agent_type: 'executor' };
 
-function run(stdin) {
-  const result = spawnSync(process.execPath, [hook], {
+function run(stdin, script = hook) {
+  const result = spawnSync(process.execPath, [script], {
     input: typeof stdin === 'string' ? stdin : JSON.stringify(stdin), encoding: 'utf8'
   });
   assert.equal(result.status, 0, result.stderr);
@@ -65,10 +68,106 @@ test('subagent read-only commands and MCP reads are allowed', () => {
   assertAllowed(run({ tool_name: 'Read', tool_input: { file_path: '/tmp/x' }, ...subagent }));
 });
 
+test('control-flow and wrapper forms of git push are denied', () => {
+  assertDenied(bash('for r in a b; do git push origin $r; done'));
+  assertDenied(bash('while true; do git push; done'));
+  assertDenied(bash('if git diff --quiet; then git push; fi'));
+  assertDenied(bash('! git push'));
+  assertDenied(bash('{ git push; }'));
+  assertDenied(bash('(cd repo && git push)'));
+  assertDenied(bash('nice -n 5 git push'));
+  assertDenied(bash('sudo -u me git push'));
+  assertDenied(bash('env -u X git push'));
+  assertDenied(bash('env -S "git push"'));
+  assertDenied(bash('stdbuf -o L git push'));
+  assertDenied(bash('timeout -s KILL 30 git push'));
+  assertDenied(bash('noglob git push'));
+  assertDenied(bash("eval 'git push'"));
+  assertDenied(bash('echo $(git push)'));
+  assertDenied(bash('echo "`git push`"'));
+  assertDenied(bash('sh -c "echo hi; git push"'));
+  assertDenied(bash("bash -lc 'git push'"));
+  assertDenied(bash('git push 2>&1 | tail -5'));
+});
+
+test('quoted git -C path with a space is parsed as one argument', () => {
+  assertDenied(bash('git -C "/path/with space/repo" push'));
+  assertDenied(bash("git -C '/path/with space/repo' push origin HEAD"));
+});
+
+test('search patterns and quoted text mentioning push or merge are allowed', () => {
+  assertAllowed(bash('grep -rn "git push\\|gh pr merge" global'));
+  assertAllowed(bash("rg 'git push|gh pr merge' ."));
+  assertAllowed(bash('git log -S "a; git push"'));
+  assertAllowed(bash('echo "run git push later" && git status'));
+});
+
+test('gh is an allowlist of read actions for subagents', () => {
+  for (const command of [
+    'gh run rerun 123', 'gh run cancel 123', 'gh project item-edit --id x', 'gh project item-add 5 --url u',
+    'gh pr update-branch 5', 'gh pr ready 5', 'gh pr review 5 --approve', 'gh pr checkout 5',
+    'gh issue reopen 97', 'gh issue delete 97', 'gh issue develop 97', 'gh issue transfer 97 o/r',
+    'gh repo create x', 'gh repo fork', 'gh release create v1', 'gh workflow run ci.yml',
+    'gh label create x', 'gh secret set X', 'gh gist create f', 'gh auth token', 'gh auth login'
+  ]) {
+    assertDenied(bash(command));
+  }
+  for (const command of [
+    'gh pr view 5', 'gh pr list', 'gh pr status', 'gh pr diff 5', 'gh pr checks 5', 'gh issue list -R o/r',
+    'gh run view 1 --log', 'gh run list', 'gh run watch 1', 'gh search issues x', 'gh auth status',
+    'gh pr merge --help', 'gh help', 'gh --version', 'gh pr'
+  ]) {
+    assertAllowed(bash(command));
+  }
+});
+
+test('gh api reads are allowed and writes denied', () => {
+  assertAllowed(bash("gh api graphql -f query='query { viewer { login } }'"));
+  assertAllowed(bash('gh api -X GET repos/o/r/pulls -f per_page=100'));
+  assertAllowed(bash('gh api --method HEAD repos/o/r'));
+  assertAllowed(bash("gh api repos/o/r/pulls -q '.[].number'"));
+  assertDenied(bash("gh api graphql -f query='mutation { addStar(input: {}) { clientMutationId } }'"));
+  assertDenied(bash('gh api graphql -F query=@q.graphql'));
+  assertDenied(bash('gh api graphql --input q.json'));
+  assertDenied(bash('gh api repos/o/r/issues -f title=x'));
+  assertDenied(bash('gh api -X DELETE repos/o/r/git/refs/heads/x'));
+});
+
+test('subagent external-write MCP tools and session or terminal laundering are denied', () => {
+  for (const tool_name of [
+    'mcp__github__fork_repository', 'mcp__github__request_copilot_review', 'mcp__github__label_write',
+    'mcp__github__projects_write', 'mcp__github__run_workflow', 'mcp__github__rerun_workflow_run',
+    'mcp__github__cancel_workflow_run', 'mcp__github__submit_pending_pull_request_review',
+    'mcp__github__assign_copilot_to_issue', 'mcp__github__star_repository',
+    'mcp__ccd_session__start_session', 'mcp__ccd_session_mgmt__send_message'
+  ]) {
+    assertDenied(run({ tool_name, tool_input: {}, ...subagent }));
+  }
+  const terminal = (tool_input) => run({ tool_name: 'mcp__terminal__run_in_terminal', tool_input, ...subagent });
+  assertDenied(terminal({ command: 'git push origin HEAD' }));
+  assertDenied(terminal({}));
+  assertAllowed(terminal({ command: 'npm test' }));
+  const denied = run({ tool_name: 'mcp__ccd_session__start_session', tool_input: {}, ...subagent });
+  assert.match(denied.decision.hookSpecificOutput.permissionDecisionReason, /external write by a subagent/);
+});
+
+test('a symlinked install still runs the guard', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'subagent-guard-'));
+  try {
+    const link = join(dir, 'subagent-guard.mjs');
+    symlinkSync(hook, link);
+    assertDenied(run({ tool_name: 'Bash', tool_input: { command: 'git push' }, ...subagent }, link));
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('main-session calls pass untouched', () => {
   assertAllowed(bash('git push origin HEAD', {}));
   assertAllowed(bash('gh pr merge 5', { agent_type: 'orchestrator' }));
   assertAllowed(run({ tool_name: 'mcp__github__merge_pull_request', tool_input: {} }));
+  assertAllowed(run({ tool_name: 'mcp__terminal__run_in_terminal', tool_input: { command: 'git push' } }));
+  assertAllowed(run({ tool_name: 'mcp__ccd_session__start_session', tool_input: {} }));
 });
 
 test('unparsable input fails open and logs to stderr', () => {

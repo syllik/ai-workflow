@@ -5,41 +5,75 @@ Structural limits for Claude Code sessions and their subagents (Issue #97). Add 
 
 ## Deny rules
 
-Rule syntax: https://code.claude.com/docs/en/permissions. `Read(...)` uses gitignore patterns
-(`~/` is the home directory; a `**/` pattern matches at any depth under the current
-directory). In `Bash(...)`, `*` matches any text, and a deny rule applies to every subcommand of
-a compound command.
+Rule syntax: https://code.claude.com/docs/en/permissions. `Read(...)` uses gitignore patterns:
+`~/` is the home directory, and a bare file name such as `.env` matches at any depth under the
+current directory. A `!` pattern carves its matches out of the rules listed before it in the
+same settings file, so `Read(!*.example)` keeps `.env.example` files readable and editable. In
+`Bash(...)`, `*` matches any text, and a deny rule applies to every subcommand of a compound
+command.
 
 ```json
 {
   "permissions": {
     "deny": [
       "Read(~/.ssh/**)",
-      "Read(**/.env*)",
+      "Read(.env)",
+      "Read(.env.*)",
+      "Read(.envrc)",
+      "Read(!*.example)",
       "Read(~/.aws/**)",
       "Read(~/.config/gh/hosts.yml)",
+      "Read(~/.git-credentials)",
+      "Read(~/.gnupg/**)",
+      "Read(~/.kube/**)",
       "Read(~/.netrc)",
       "Read(~/.npmrc)",
       "Read(~/.docker/config.json)",
       "Bash(git push --force*)",
       "Bash(git push -f*)",
       "Bash(git push * --force*)",
-      "Bash(git push origin --delete*)"
+      "Bash(git push * -f*)",
+      "Bash(git push --delete*)",
+      "Bash(git push -d *)",
+      "Bash(git push * --delete*)",
+      "Bash(git push * -d *)",
+      "Bash(git push * +*)",
+      "Bash(gh auth token*)",
+      "Bash(git credential*)"
     ]
   }
 }
 ```
 
-Bash rules match the command text only, not every way to run a program (for example
-`git -C . push --force`); the guard hook and review cover the rest. Refspec deletes such as
-`git push origin :branch` have no deny rule: a pattern ending in `:*` is the documented
-trailing-wildcard form, so `Bash(git push * :*)` would block every `git push` with arguments.
+`Bash(git push * +*)` blocks force pushes written as a `+refspec`. `Bash(git credential*)` also
+covers helpers such as `git credential-osxkeychain get`.
+
+Limits: Bash rules match the command text only, not every way to run a program. Main-session
+forms such as `git -C . push --force` or `cd repo && git push origin :branch` are not covered by
+these rules, and the guard hook below checks subagent calls only; for the main session they
+remain written rules and review. Refspec deletes such as `git push origin :branch` have no deny
+rule: a pattern ending in `:*` is the documented trailing-wildcard form, so `Bash(git push * :*)`
+would block every `git push` with arguments.
 
 ## Subagent guard hook
 
-`hooks/subagent-guard.mjs` denies `git push`, `gh pr merge`, `gh` PR/issue writes, `gh api`
-write calls and MCP write tools when the hook input carries `agent_id` (a subagent caller).
-Main-session calls pass. Copy the hook to `~/.claude/hooks/` and register it:
+`hooks/subagent-guard.mjs` denies, when the hook input carries `agent_id` (a subagent caller):
+`git push`; every `gh` command except read actions (`view`, `list`, `status`, `diff`, `checks`,
+`search`, `watch`, help, `gh auth status`); `gh api` calls with a write method, with fields and no
+explicit `GET`/`HEAD`, or a GraphQL mutation or uninspectable query (`--input`, `query=@file`);
+MCP write tools (names ending in `_write` or starting with `create_`, `update_`, `add_`,
+`merge_`, `delete_`, `push_`, `fork_`, `request_`, `run_`, `rerun_`, `cancel_`, `submit_`,
+`assign_`, `dismiss_`, `star_`, `unstar_`, `send_` or `start_`, which covers
+`mcp__ccd_session__start_session` and `mcp__ccd_session_mgmt__send_message`); and
+`mcp__terminal__run_in_terminal` calls whose `command` fails the same Bash check (or has no
+`command`). Bash commands are split by a quote-aware tokenizer that also checks `$(...)`,
+backtick bodies, `sh|bash|zsh -c` strings, `eval` and `env -S`. Main-session calls pass.
+
+Copy or symlink the hook to `~/.claude/hooks/` and register it. Use an absolute `node` path:
+the desktop app's hook PATH may not contain `node`, and a hook that fails to start would
+otherwise let every call through. `"onFailure": "block"` blocks the tool call when the hook
+fails to start, crashes or times out (Claude Code v2.1.295 or later; see "Block the action when
+a hook fails" in https://code.claude.com/docs/en/hooks). `timeout` is in seconds.
 
 ```json
 {
@@ -48,13 +82,42 @@ Main-session calls pass. Copy the hook to `~/.claude/hooks/` and register it:
       {
         "matcher": "Bash|mcp__.*",
         "hooks": [
-          { "type": "command", "command": "node ~/.claude/hooks/subagent-guard.mjs" }
+          {
+            "type": "command",
+            "command": "\"/opt/homebrew/bin/node\" \"$HOME/.claude/hooks/subagent-guard.mjs\"",
+            "timeout": 10,
+            "onFailure": "block"
+          }
         ]
       }
     ]
   }
 }
 ```
+
+Adjust the `node` path if `which node` differs on the machine.
+
+### Post-install smoke check
+
+1. Direct check: `echo '{"agent_id":"smoke","tool_name":"Bash","tool_input":{"command":"git push"}}' | /opt/homebrew/bin/node ~/.claude/hooks/subagent-guard.mjs`
+   prints a JSON `deny` decision; the same input without `agent_id` prints nothing.
+2. In a new session, ask a subagent to run `git push --dry-run` in a repository with a remote:
+   the call must be denied with a `subagent-guard` reason.
+3. In the main session, run `git push --dry-run`: it must pass (no hook denial).
+
+If step 2 is not denied, the hook is not running; fix the registration before relying on it.
+
+### Coverage
+
+- Subagents started with the Agent tool, including in-process teammates, carry `agent_id` and
+  are guarded.
+- Agents started with `isolation: "remote"` and cloud sessions do not load
+  `~/.claude/settings.json`, so neither the deny rules nor this hook apply there.
+- A subagent can still reach an unguarded main session through `claude -p` or other routes the
+  hook cannot see; `start_session`, `send_message` and `run_in_terminal` are denied for
+  subagents, the rest remains a written rule.
+- Values built at run time (for example `g=git; $g push`) are not resolved; the hook is a guard
+  against mistakes, not a sandbox.
 
 ## Sandbox
 
