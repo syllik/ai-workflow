@@ -21,8 +21,13 @@
 // parsed again. Here-document bodies are skipped up to their delimiter line; with an unquoted
 // delimiter only their `$(...)` and backtick bodies are checked. A shell without `-c` that reads
 // its script from stdin (a here-document, a here-string, or a pipe from `cat <<EOF`, `echo` or
-// `printf`) has that text parsed as a script. `<<` inside arithmetic (`((...))`, `$((...))`,
-// `$[...]`) is not a here-document. `$'...'` honours backslash escapes. Input nested deeper than MAX_DEPTH is denied as uninspectable. It is a guard against
+// `printf`) has that text parsed as a script; stdin text built at run time (`$`, a backtick, a
+// printf `%` format, an escape other than `\n`/`\t`, a `< <(...)` redirect), a script file that
+// is a process substitution (`bash <(...)`, `source <(...)`) and a pipe from any other program or
+// an unknown left side (`(...) | sh`) are denied; a shell run by `xargs` does not read the pipe.
+// A pipe reaches the next command across a newline, a comment or an opening `(`. `<<` inside
+// arithmetic (`((...))`, `$((...))`, `$[...]`) is not a here-document. `$'...'` honours backslash
+// escapes. Input nested deeper than MAX_DEPTH is denied as uninspectable. It is a guard against
 // mistakes, not a sandbox: values built at run time (for example `g=git; $g push`) are not resolved.
 
 import { realpathSync } from 'node:fs';
@@ -47,6 +52,8 @@ const WRAPPERS = new Map([
   ['command', []], ['builtin', []], ['nohup', []], ['noglob', []], ['nocorrect', []]
 ].map(([name, opts]) => [name, new Set(opts)]));
 const SHELLS = new Set(['bash', 'sh', 'zsh', 'dash', 'ksh']);
+// Long shell options that take a separate argument; in a short cluster each `o`/`O` takes one.
+const SHELL_LONG_OPTS_WITH_ARG = new Set(['--rcfile', '--init-file']);
 const GIT_OPTS_WITH_ARG = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace', '--exec-path', '--config-env']);
 const GH_OPTS_WITH_ARG = new Set(['-R', '--repo', '--hostname']);
 const GH_READ_GROUPS = new Set(['search', 'status', 'help', 'version']);
@@ -67,11 +74,16 @@ const MCP_WRITE_VERBS = new Set(['send', 'reply', 'forward', 'create', 'update',
 const MCP_READ_VERBS = new Set(['get', 'list', 'read', 'search', 'find', 'query', 'count', 'aggregate', 'fetch',
   'describe', 'view', 'whoami', 'wait', 'download']);
 // Local tools with no external effect.
-const MCP_LOCAL_SERVERS = new Set(['ccd_turn', 'ccd_host', 'ccd_directory']);
+const MCP_LOCAL_SERVERS = new Set(['ccd_turn', 'ccd_host', 'ccd_directory', 'ccd_sidebar']);
+const MCP_LOCAL_TOOLS = new Set(['mcp__ccd_session__mark_chapter']);
+// Local tools that delete data: denied for subagents even on a local server.
+const MCP_DENIED_TOOLS = new Set(['mcp__ccd_host__discard_kept_worktree', 'mcp__ccd_host__clean_up_worktrees']);
 // Servers that reach other sessions or a shell: every tool that is not a read is denied.
 const MCP_DEFAULT_DENY_SERVERS = new Set(['ccd_session', 'ccd_session_mgmt', 'terminal']);
 // Programs whose stdin text a following `| sh` runs as a script.
 const STDIN_SOURCES = new Set(['cat', 'echo', 'printf']);
+// stdinScript result for stdin text that is built at run time (denied).
+const RUNTIME = false;
 
 const base = (token) => token.split('/').pop();
 
@@ -211,8 +223,10 @@ function readBacktick(src, start) {
 }
 
 // Splits a shell command line into simple commands (arrays of words, quotes removed). A command
-// array may carry `stdin` (its here-document or here-string text) and `pipedFrom` (the command
-// piped into it). Input nested deeper than MAX_DEPTH yields the TOO_DEEP marker command. With
+// array may carry `stdin` (its here-document or here-string text), `stdinLiteral` (a quoted
+// here-document delimiter), `stdinProc` (a `<` redirect from a process substitution) and
+// `pipedFrom` (the command piped into it; an empty array when the left side is unknown, such as a
+// `(...)` subshell). Input nested deeper than MAX_DEPTH yields the TOO_DEEP marker command. With
 // `arith`, the whole input is arithmetic and `<<` is never a here-document.
 export function parse(src, depth = 0, arith = false) {
   if (depth > MAX_DEPTH) return [[TOO_DEEP]];
@@ -222,6 +236,7 @@ export function parse(src, depth = 0, arith = false) {
   let inWord = false;
   let dropNext = false;
   let hereString = false;
+  let redirIn = false;
   let pipedFrom = null;
   let pending = [];
   let parens = 0;
@@ -230,8 +245,10 @@ export function parse(src, depth = 0, arith = false) {
     if (inWord) {
       if (dropNext) {
         if (hereString) words.stdin = word;
+        else if (redirIn && word.includes('<(...)')) words.stdinProc = true;
         dropNext = false;
         hereString = false;
+        redirIn = false;
       } else words.push(word);
     }
     word = '';
@@ -241,19 +258,21 @@ export function parse(src, depth = 0, arith = false) {
     endWord();
     dropNext = false;
     hereString = false;
+    redirIn = false;
     const done = words.length ? words : null;
     if (done) {
+      // A pipe reaches the next command pushed, across a newline, a comment or an opening `(`.
       if (pipedFrom) done.pipedFrom = pipedFrom;
       commands.push(done);
+      pipedFrom = null;
     }
-    pipedFrom = null;
     words = [];
     return done;
   };
   const sub = (body, inArith = false) => commands.push(...parse(body, depth + 1, inArith));
-  const nested = (body, inArith = false) => {
+  const nested = (body, inArith = false, marker = '$(...)') => {
     sub(body, inArith);
-    word += '$(...)';
+    word += marker;
     inWord = true;
   };
   // An unquoted-delimiter here-document body expands `$(...)` and backticks only.
@@ -296,7 +315,7 @@ export function parse(src, depth = 0, arith = false) {
       i += 1;
     } else if ((c === '$' || c === '<' || c === '>') && src[i + 1] === '(') {
       const [body, next] = readBalanced(src, i + 2);
-      nested(body, c === '$' && src[i + 2] === '(');
+      nested(body, c === '$' && src[i + 2] === '(', `${c}(...)`);
       i = next;
     } else if (c === '$' && src[i + 1] === '[') {
       const [body, next] = readBracket(src, i + 2);
@@ -321,6 +340,7 @@ export function parse(src, depth = 0, arith = false) {
         const [body, next] = readHeredocBody(src, i, h);
         if (!h.quoted) scanHeredoc(body);
         h.owner.stdin = body;
+        h.owner.stdinLiteral = h.quoted;
         i = next;
       }
       pending = [];
@@ -328,7 +348,7 @@ export function parse(src, depth = 0, arith = false) {
       endCommand();
       i += 2;
     } else if (c === '|') {
-      pipedFrom = endCommand();
+      pipedFrom = endCommand() ?? [];
       i += src[i + 1] === '&' ? 2 : 1;
     } else if (';&\n()'.includes(c)) {
       endCommand();
@@ -349,6 +369,7 @@ export function parse(src, depth = 0, arith = false) {
     } else if (c === '>' || c === '<') {
       if (inWord && /^\d+$/.test(word)) { word = ''; inWord = false; } else endWord();
       hereString = !arith && arithAt === null && src.startsWith('<<<', i);
+      redirIn = c === '<' && !hereString;
       i += 1;
       while (i < src.length && '<>&|'.includes(src[i])) i += 1;
       dropNext = true;
@@ -373,9 +394,12 @@ function skipOptions(tokens, start, withArg) {
 
 // Strips keywords, assignments and wrappers; returns { words, scripts, stdinShell } where scripts
 // are strings that run as commands of their own (`sh -c`, `eval`, `env -S`) and stdinShell marks a
-// shell that reads its script from stdin (no `-c`, and `-s` or no script file).
+// shell that reads its script from stdin (no `-c`, and `-s` or no script file; never one run by
+// `xargs`, whose stdin is not the pipe). procScript marks a shell, `source` or `.` whose script
+// file is a process substitution (`bash <(curl ...)`).
 function resolve(tokens) {
   const scripts = [];
+  let viaXargs = false;
   let i = 0;
   while (i < tokens.length) {
     const t = tokens[i];
@@ -383,21 +407,29 @@ function resolve(tokens) {
     if (KEYWORDS.has(t)) { i += 1; continue; }
     if (/^[A-Za-z_][A-Za-z0-9_]*\+?=/.test(t)) { i += 1; continue; }
     if (name === 'eval') { scripts.push(tokens.slice(i + 1).join(' ')); return { words: [], scripts }; }
+    if ((t === 'source' || t === '.') && (tokens[i + 1] ?? '').includes('<(...)')) {
+      return { words: tokens.slice(i), scripts, procScript: true };
+    }
     if (SHELLS.has(name)) {
       let j = i + 1;
       let hasC = false;
       let hasS = false;
-      while (j < tokens.length && tokens[j].startsWith('-')) {
-        if (/^-[A-Za-z]*c[A-Za-z]*$/.test(tokens[j])) hasC = true;
-        if (/^-[A-Za-z]*s[A-Za-z]*$/.test(tokens[j])) hasS = true;
-        if (tokens[j] === '-o' || tokens[j] === '-O' || tokens[j] === '+O') j += 1;
-        j += 1;
+      while (j < tokens.length && /^[-+]/.test(tokens[j])) {
+        const opt = tokens[j];
+        if (opt === '--' || opt === '-') { j += 1; break; }
+        if (/^[-+][A-Za-z]*c[A-Za-z]*$/.test(opt)) hasC = true;
+        if (/^[-+][A-Za-z]*s[A-Za-z]*$/.test(opt)) hasS = true;
+        const short = /^[-+][A-Za-z]+$/.test(opt);
+        j += 1 + (short ? (opt.match(/[oO]/g) ?? []).length : SHELL_LONG_OPTS_WITH_ARG.has(opt) ? 1 : 0);
       }
       if (hasC && j < tokens.length) scripts.push(tokens[j]);
-      return { words: hasC ? [] : tokens.slice(i), scripts, stdinShell: !hasC && (hasS || j >= tokens.length) };
+      const stdinShell = !hasC && !viaXargs && (hasS || j >= tokens.length);
+      const procScript = !hasC && !hasS && (tokens[j] ?? '').includes('<(...)');
+      return { words: hasC ? [] : tokens.slice(i), scripts, stdinShell, procScript };
     }
     if (WRAPPERS.has(name)) {
       const withArg = WRAPPERS.get(name);
+      if (name === 'xargs') viaXargs = true;
       i += 1;
       while (i < tokens.length && tokens[i].startsWith('-')) {
         const opt = tokens[i];
@@ -415,20 +447,36 @@ function resolve(tokens) {
   return { words: tokens.slice(i), scripts };
 }
 
+// Here-document or here-string text; RUNTIME when it may expand (`$`, a backtick) at run time.
+const stdinText = (command) => (command.stdinLiteral || !/[$`]/.test(command.stdin) ? command.stdin : RUNTIME);
+
 // The script a stdin shell reads: its own here-document or here-string, or the text piped in by
-// `cat <<EOF`, `echo` or `printf`. Null when it is not inspectable (a file, another program).
+// `cat <<EOF` (no file arguments), `echo` or `printf`. Null when it is not inspectable (a file,
+// another program, an unknown left side); RUNTIME when the text is built at run time.
 function stdinScript(command) {
-  if (typeof command.stdin === 'string') return command.stdin;
+  if (command.stdinProc) return RUNTIME;
+  if (typeof command.stdin === 'string') return stdinText(command);
   const from = command.pipedFrom;
   if (!from) return null;
   const { words } = resolve(from);
   const program = base(words[0] ?? '');
   if (!STDIN_SOURCES.has(program)) return null;
-  if (typeof from.stdin === 'string') return from.stdin;
-  if (program === 'cat') return null;
   const args = words.slice(1);
-  while (args.length > 1 && /^-[neE]+$/.test(args[0])) args.shift();
-  return args.join(' ').replace(/\\n/g, '\n');
+  if (program === 'cat') {
+    return args.every((a) => a === '-') && typeof from.stdin === 'string' && !from.stdinProc ? stdinText(from) : null;
+  }
+  let text;
+  if (program === 'echo') {
+    while (args.length && /^-[neE]+$/.test(args[0])) args.shift();
+    text = args.join(' ');
+  } else {
+    if (args[0] === '--') args.shift();
+    if ((args[0] ?? '').startsWith('-')) return null; // `printf -v` and other options
+    text = args[0] ?? '';
+    if (text.includes('%')) return RUNTIME;
+  }
+  text = text.replace(/\\n/g, '\n').replace(/\\t/g, '\t');
+  return /[$`\\]|<\(/.test(text) ? RUNTIME : text;
 }
 
 function gitReason(tokens) {
@@ -492,9 +540,11 @@ function ghReason(tokens) {
 export function bashReason(command, depth = 0) {
   for (const raw of parse(command, depth)) {
     if (raw[0] === TOO_DEEP) return `command nested deeper than ${MAX_DEPTH} levels (uninspectable)`;
-    const { words, scripts, stdinShell } = resolve(raw);
+    const { words, scripts, stdinShell, procScript } = resolve(raw);
+    if (procScript) return 'shell runs a script file from a process substitution (uninspectable)';
     if (stdinShell) {
       const script = stdinScript(raw);
+      if (script === RUNTIME) return 'shell reads a script built at run time from stdin (uninspectable)';
       if (script !== null) scripts.push(script);
       else if (raw.pipedFrom) return 'shell reads its script from a pipe the guard cannot inspect';
     }
@@ -515,7 +565,8 @@ export function mcpReason(toolName, toolInput) {
   const parts = toolName.split('__');
   const server = parts[1] ?? '';
   const tool = parts.slice(2).join('__');
-  if (MCP_LOCAL_SERVERS.has(server)) return null;
+  if (MCP_DENIED_TOOLS.has(toolName)) return `MCP tool ${toolName} (deletes worktrees)`;
+  if (MCP_LOCAL_SERVERS.has(server) || MCP_LOCAL_TOOLS.has(toolName)) return null;
   if (tool === 'run_in_terminal') {
     const command = toolInput?.command;
     if (typeof command !== 'string') return `terminal command without an inspectable command (${toolName})`;
