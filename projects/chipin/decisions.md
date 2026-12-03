@@ -10,8 +10,9 @@
 * Human performs all merges; auto-merge is disabled.
 * Implementation goes through the orchestrator and Executor subagents under
   `global/core.md` delegation rules; the orchestrator checks admission at every
-  boundary; its subagents do not re-check; Reviewer checks stay as defined. Review runs in a separate session according to the canonical
-  bounded review workflow.
+  boundary; its subagents do not re-check; Reviewer checks stay as defined.
+  Review runs as a fresh-context Reviewer subagent of the orchestrating session
+  or in a separate session, with tiers per `global/core.md`.
 * Copilot Code Review is not part of the required/default workflow.
 * Deterministic CI is the merge gate.
 * The orchestrator holding the Trusted Publisher capability may stage task-owned
