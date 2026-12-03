@@ -60,22 +60,48 @@ would block every `git push` with arguments.
 `hooks/subagent-guard.mjs` denies, when the hook input carries `agent_id` (a subagent caller):
 `git push`; every `gh` command except read actions (`view`, `list`, `status`, `diff`, `checks`,
 `search`, `watch`, `checkout`, `clone`, `download`, any action ending in `-list`, help directly
-after the group or action, `gh help`, `gh auth status`); `gh api` calls with a write method, with
-fields and no explicit `GET`/`HEAD`, or a GraphQL mutation or uninspectable query (`--input`,
-`query=@file`); MCP write tools: any `_`-separated word of the tool part after
-`mcp__<server>__` is one of `send`, `reply`, `forward`, `create`, `update`, `delete`, `set`,
-`edit`, `buy`, `batch`, `add`, `merge`, `push`, `fork`, `request`, `run`, `rerun`, `cancel`,
-`submit`, `assign`, `dismiss`, `star`, `unstar`, `start`, `stop`, `archive`, `bind`, `unbind`,
-`write` or `open` (this covers `start_session`, `send_message`, `set_auto_merge` and
-`open_terminal_tab`), unless the tool is a read (first word `get`, `list`, `read`, `search`,
-`find`, `query`, `count`, `aggregate`, `fetch`, `describe`, `view`, `whoami` or `wait`, or last
-word `read`, and not an `x_or_y` tool such as `get_or_create_drive`), and except the local
-`mcp__ccd_turn__*` UI tools; `mcp__terminal__run_in_terminal` calls whose `command` fails the
-same Bash check (or has no `command`); and commands nested deeper than 8 levels
-(uninspectable). Bash commands are split by a quote-aware tokenizer that also checks `$(...)`,
-backtick bodies, `sh|bash|zsh -c` strings, `eval` and `env -S`; here-document bodies are skipped
-up to their delimiter line (with an unquoted delimiter only their `$(...)` and backtick bodies are
-checked), and `$'...'` honours backslash escapes. Main-session calls pass.
+after the group or action, `gh help`, `gh auth status`; in `gh auth`, `-h` followed by a value is
+`--hostname`, not help); `gh api` calls with a write method, with fields and no explicit
+`GET`/`HEAD`, or a GraphQL mutation or uninspectable query (`--input`, `query=@file`); MCP write
+tools: any `_`- or `-`-separated word of the tool part after `mcp__<server>__` is one of `send`,
+`reply`, `forward`, `create`, `update`, `delete`, `set`, `edit`, `buy`, `batch`, `add`, `merge`,
+`push`, `fork`, `request`, `run`, `rerun`, `cancel`, `submit`, `assign`, `dismiss`, `star`,
+`unstar`, `start`, `stop`, `archive`, `unarchive`, `bind`, `unbind`, `write`, `open`,
+`schedule`, `trash`, `untrash`, `remove`, `patch`, `put`, `upsert`, `replace`, `upload`,
+`approve`, `revoke`, `pause`, `unpause`, `clear`, `label`, `unlabel`, `mark`, `unmark`, `rename`,
+`react`, `invalidate`, `restore`, `rollback`, `promote`, `kill`, `extend`, `verify`, `activate`,
+`authorize`, `accept`, `retry`, `complete`, `change`, `import`, `apply`, `detach`, `pin`,
+`unpin`, `reprioritize`, `manage` or `transfer` (this covers `start_session`, `send_message`,
+`set_auto_merge` and `open_terminal_tab`), unless the tool is a read (first word `get`, `list`,
+`read`, `search`, `find`, `query`, `count`, `aggregate`, `fetch`, `describe`, `view`, `whoami`,
+`wait` or `download`, or last word `read`, and not an `x_or_y` tool such as
+`get_or_create_drive`); on the session and terminal servers (`mcp__ccd_session__*`,
+`mcp__ccd_session_mgmt__*`, `mcp__terminal__*`) every tool that is not a read is denied by
+default, whatever its verb (this covers `hand_off_to_session` and `move_to_cloud`), except the
+local `mcp__ccd_session__mark_chapter`; the worktree-deleting `mcp__ccd_host__discard_kept_worktree`
+and `mcp__ccd_host__clean_up_worktrees` are denied (data loss); the other local
+`mcp__ccd_turn__*`, `mcp__ccd_host__*`, `mcp__ccd_directory__*`, `mcp__ccd_sidebar__*` and
+`mcp__Claude_Browser__preview_*` tools are never denied; `mcp__terminal__run_in_terminal` calls
+whose `command` fails the same Bash check (or has no `command`); and commands nested deeper than
+8 levels (uninspectable). Bash commands are split by a quote-aware tokenizer that also checks
+`$(...)`, backtick bodies, `sh|bash|zsh -c` strings, `eval` and `env -S`; here-document bodies are
+skipped up to their delimiter line (with an unquoted delimiter only their `$(...)` and backtick
+bodies are checked); a shell without `-c` that reads its script from stdin (`bash <<'EOF'`,
+`sh -s <<'EOF'`, `bash -s <<<'...'`, or a pipe from `cat <<EOF`, `echo` or `printf`) has that
+text checked as a script. Shell options may start with `-` or `+`; each `o`/`O` in a short
+option cluster, `--rcfile` and `--init-file` take an argument, and any `-c`/`+c` cluster counts
+as `-c`. A shell run by `xargs` does not read the pipe. `cat` passes its here-document through
+only with no file arguments (or only `-`); `echo` and `printf` ignore their own stdin. Denied as
+uninspectable: stdin text built at run time (a `$` or a backtick in `echo`/`printf` text, a
+here-string or an unquoted here-document; a `printf` format with `%`; an `echo`/`printf` escape
+other than `\n` and `\t`; `printf` options), a stdin shell redirected from a process substitution
+(`bash < <(curl ...)`), a shell, `source` or `.` whose script file is a process substitution
+(`bash <(curl ...)`, `source <(...)`), and a pipe into a stdin shell from any other program or
+from an unknown left side (`(echo ...) | sh`). A pipe reaches the next command across a
+newline, a comment, an opening `(` or a here-document body, so `curl ... |` followed by `sh` on
+the next line, `... | (sh)` and `... | { sh; }` are checked. `<<` inside arithmetic (`((...))`,
+`$((...))`, `$[...]`) is a shift, not a here-document; and `$'...'` honours backslash escapes.
+Main-session calls pass.
 
 Copy the hook to `~/.claude/hooks/` and register it; re-copy it after each merge that changes
 it. Do not symlink it into a working tree: with `"onFailure": "block"`, a broken edit there
@@ -126,8 +152,21 @@ If step 2 is not denied, the hook is not running; fix the registration before re
 - Agents started with `isolation: "remote"` and cloud sessions do not load
   `~/.claude/settings.json`, so neither the deny rules nor this hook apply there.
 - A subagent can still reach an unguarded main session through `claude -p` or other routes the
-  hook cannot see; `start_session`, `send_message` and `run_in_terminal` are denied for
-  subagents, the rest remains a written rule.
+  hook cannot see; non-read session and terminal tools (`start_session`, `send_message`,
+  `hand_off_to_session`, `move_to_cloud` and the rest) and failing `run_in_terminal` commands
+  are denied for subagents, the rest remains a written rule.
+- Scripts fed to a shell on stdin are checked when the text is in the command itself (a
+  here-document, a here-string, or `cat <<EOF`, `echo` or `printf` piped into the shell). A
+  script piped in from a file, another program or an unknown left side (`cat script.sh | sh`,
+  `curl ... | sh`, `(cat s.sh) | sh`), stdin text built at run time and a process substitution
+  used as the script (`bash <(curl ...)`, `bash < <(curl ...)`) cannot be inspected and are
+  denied. A script run as a file (`bash script.sh`) or redirected from one (`sh < script.sh`) is
+  not inspected.
+- A pipe into a shell inside a compound command (`curl ... | if true; then sh; fi`, `while`
+  loops) is not tracked and is allowed.
+- The quotes are gone when stdin text is checked, so a single-quoted literal `$` in a
+  here-string or `echo` argument (`bash <<< 'echo $HOME'`) is also denied; use a quoted
+  here-document (`bash <<'EOF'`) for such scripts.
 - Values built at run time (for example `g=git; $g push`) are not resolved; the hook is a guard
   against mistakes, not a sandbox.
 - Commands run by other programs are not seen: `find ... -exec git push`, `xargs` with
