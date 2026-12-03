@@ -105,7 +105,7 @@ test('search patterns and quoted text mentioning push or merge are allowed', () 
 test('gh is an allowlist of read actions for subagents', () => {
   for (const command of [
     'gh run rerun 123', 'gh run cancel 123', 'gh project item-edit --id x', 'gh project item-add 5 --url u',
-    'gh pr update-branch 5', 'gh pr ready 5', 'gh pr review 5 --approve', 'gh pr checkout 5',
+    'gh pr update-branch 5', 'gh pr ready 5', 'gh pr review 5 --approve', 'gh issue comment 1 --body -h',
     'gh issue reopen 97', 'gh issue delete 97', 'gh issue develop 97', 'gh issue transfer 97 o/r',
     'gh repo create x', 'gh repo fork', 'gh release create v1', 'gh workflow run ci.yml',
     'gh label create x', 'gh secret set X', 'gh gist create f', 'gh auth token', 'gh auth login'
@@ -115,7 +115,9 @@ test('gh is an allowlist of read actions for subagents', () => {
   for (const command of [
     'gh pr view 5', 'gh pr list', 'gh pr status', 'gh pr diff 5', 'gh pr checks 5', 'gh issue list -R o/r',
     'gh run view 1 --log', 'gh run list', 'gh run watch 1', 'gh search issues x', 'gh auth status',
-    'gh pr merge --help', 'gh help', 'gh --version', 'gh pr'
+    'gh pr merge --help', 'gh help', 'gh --version', 'gh pr', 'gh pr --help', 'gh help pr merge',
+    'gh pr checkout 5', 'gh repo clone o/r', 'gh run download 1', 'gh release download v1',
+    'gh project item-list 5', 'gh project field-list 5'
   ]) {
     assertAllowed(bash(command));
   }
@@ -174,4 +176,56 @@ test('unparsable input fails open and logs to stderr', () => {
   const result = run('not json');
   assert.equal(result.decision, null);
   assert.match(result.stderr, /unparsable/);
+});
+
+test('here-documents are skipped, not parsed as shell', () => {
+  assertDenied(bash(`git commit -m "$(cat <<'EOF'\nFix: don't break\nEOF\n)" && git push`));
+  assertAllowed(bash("cat > notes.md <<'EOF'\nrun git push later\nEOF"));
+  assertDenied(bash("cat > notes.md <<'EOF'\ncan't\nEOF\ngit push"));
+  assertAllowed(bash('cat > notes.md <<EOF\nrun git push later\nEOF\ngit status'));
+  assertAllowed(bash("cat <<-'EOF' > f\n\tgit push\n\tEOF\necho ok"));
+  assertDenied(bash('cat <<EOF\n$(git push)\nEOF'));
+  assertAllowed(bash("cat <<'EOF'\n$(git push)\nEOF"));
+  assertDenied(bash('cat <<< "x" && git push'));
+});
+
+test('ANSI-C quoting honours backslash escapes', () => {
+  assertDenied(bash("echo $'it\\'s' && git push"));
+  assertAllowed(bash("echo $'git push\\n' && git status"));
+});
+
+test('nesting deeper than the limit is denied as uninspectable', () => {
+  let command = 'echo hi';
+  for (let k = 0; k < 12; k += 1) command = `echo $(${command})`;
+  const result = bash(command);
+  assertDenied(result);
+  assert.match(result.decision.hookSpecificOutput.permissionDecisionReason, /uninspectable/);
+  let script = 'echo hi';
+  for (let k = 0; k < 12; k += 1) script = `bash -c ${JSON.stringify(script)}`;
+  assertDenied(bash(script));
+  assertAllowed(bash('echo $(echo $(echo hi))'));
+});
+
+test('coproc git push is denied', () => {
+  assertDenied(bash('coproc git push'));
+});
+
+test('MCP write verbs anywhere in the tool name are denied, reads allowed', () => {
+  for (const tool_name of [
+    'mcp__ccd_pr__set_auto_merge', 'mcp__152a__slack_send_message', 'mcp__8d5e__reply', 'mcp__8d5e__forward',
+    'mcp__1a59__update', 'mcp__1a59__batch', 'mcp__69c5__buy_domain', 'mcp__69c5__edit_project_env',
+    'mcp__terminal__open_terminal_tab', 'mcp__ccd_session_mgmt__set_session_permission_mode',
+    'mcp__ccd_settings__set_setting', 'mcp__ccd_pr__bind_pr', 'mcp__ccd_session_mgmt__archive_session',
+    'mcp__ccd_session_mgmt__stop_session', 'mcp__69c5__get_or_create_drive'
+  ]) {
+    assertDenied(run({ tool_name, tool_input: {}, ...subagent }));
+  }
+  for (const tool_name of [
+    'mcp__github__issue_read', 'mcp__github__list_pull_requests', 'mcp__github__get_file_contents',
+    'mcp__github__search_code', 'mcp__github__pull_request_read', 'mcp__84ac__find_projects',
+    'mcp__1a59__query', 'mcp__1a59__read', 'mcp__ccd_session__list_start_targets', 'mcp__69c5__get_agent_run',
+    'mcp__ccd_turn__update_plan', 'mcp__terminal__list_terminal_tabs'
+  ]) {
+    assertAllowed(run({ tool_name, tool_input: {}, ...subagent }));
+  }
 });

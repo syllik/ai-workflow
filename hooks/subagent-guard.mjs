@@ -18,14 +18,17 @@
 // Bash commands are split by a small quote-aware tokenizer: separators (; && || | & newline and
 // parentheses) count only outside quotes, `$(...)`, `<(...)` and backtick bodies are checked as
 // commands of their own, and `sh|bash|zsh|dash -c '<string>'`, `eval` and `env -S` strings are
-// parsed again. It is a guard against mistakes, not a sandbox: values built at run time (for
-// example `g=git; $g push`) are not resolved.
+// parsed again. Here-document bodies are skipped up to their delimiter line; with an unquoted
+// delimiter only their `$(...)` and backtick bodies are checked. `$'...'` honours backslash
+// escapes. Input nested deeper than MAX_DEPTH is denied as uninspectable. It is a guard against
+// mistakes, not a sandbox: values built at run time (for example `g=git; $g push`) are not resolved.
 
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
 const MAX_DEPTH = 8;
-const KEYWORDS = new Set(['if', 'then', 'else', 'elif', 'do', 'while', 'until', '!', '{', '}', 'fi', 'done']);
+const TOO_DEEP = '\u0000too-deep';
+const KEYWORDS = new Set(['if', 'then', 'else', 'elif', 'do', 'while', 'until', '!', '{', '}', 'fi', 'done', 'coproc']);
 // Wrapper programs and their options that take a separate argument.
 const WRAPPERS = new Map([
   ['sudo', ['-u', '-g', '-h', '-p', '-C', '-D', '-r', '-t', '-U', '-T', '--user', '--group', '--host',
@@ -45,23 +48,120 @@ const SHELLS = new Set(['bash', 'sh', 'zsh', 'dash', 'ksh']);
 const GIT_OPTS_WITH_ARG = new Set(['-C', '-c', '--git-dir', '--work-tree', '--namespace', '--exec-path', '--config-env']);
 const GH_OPTS_WITH_ARG = new Set(['-R', '--repo', '--hostname']);
 const GH_READ_GROUPS = new Set(['search', 'status', 'help', 'version']);
-const GH_READ_ACTIONS = new Set(['view', 'list', 'status', 'diff', 'checks', 'search', 'help', 'watch']);
+const GH_READ_ACTIONS = new Set(['view', 'list', 'status', 'diff', 'checks', 'search', 'help', 'watch', 'checkout',
+  'clone', 'download']);
+const HELP = new Set(['-h', '--help']);
 const GH_API_OPTS_WITH_ARG = new Set(['-H', '--header', '-q', '--jq', '-t', '--template', '--hostname', '--cache',
   '-p', '--preview']);
-const MCP_WRITE_PREFIX = /^(create_|update_|add_|merge_|delete_|push_|fork_|request_|run_|rerun_|cancel_|submit_|assign_|dismiss_|star_|unstar_|send_|start_)/;
-const MCP_WRITE_SUFFIX = /_write$/;
+// MCP write verbs, matched as a whole `_`- or `-`-separated word of the tool part.
+const MCP_WRITE_VERBS = new Set(['send', 'reply', 'forward', 'create', 'update', 'delete', 'set', 'edit', 'buy', 'batch',
+  'add', 'merge', 'push', 'fork', 'request', 'run', 'rerun', 'cancel', 'submit', 'assign', 'dismiss', 'star', 'unstar',
+  'start', 'stop', 'archive', 'bind', 'unbind', 'write', 'open']);
+// A tool whose first word is a read verb (or whose last word is `read`) is a read, unless it is an
+// `x_or_y` combination such as `get_or_create_drive`.
+const MCP_READ_VERBS = new Set(['get', 'list', 'read', 'search', 'find', 'query', 'count', 'aggregate', 'fetch',
+  'describe', 'view', 'whoami', 'wait']);
+// Local session UI tools with no external effect.
+const MCP_LOCAL_SERVERS = new Set(['ccd_turn']);
 
 const base = (token) => token.split('/').pop();
+
+// Reads `$'...'` from `start` (just after the opening quote); returns [text, index after the closing quote].
+function readAnsiC(src, start) {
+  let text = '';
+  let j = start;
+  while (j < src.length && src[j] !== "'") {
+    if (src[j] === '\\' && j + 1 < src.length) {
+      const e = src[j + 1];
+      text += "'\"\\?".includes(e) ? e : e === 'n' ? '\n' : e === 't' ? '\t' : `\\${e}`;
+      j += 2;
+      continue;
+    }
+    text += src[j];
+    j += 1;
+  }
+  return [text, j + 1];
+}
+
+// Reads a here-document operator's delimiter word; `start` is just after `<<`. Returns null for a
+// missing word, else { delim, strip, quoted, next }.
+function readHeredocDelim(src, start) {
+  let j = start;
+  const strip = src[j] === '-';
+  if (strip) j += 1;
+  while (src[j] === ' ' || src[j] === '\t') j += 1;
+  let delim = '';
+  let quoted = false;
+  while (j < src.length && !' \t\r\n;&|<>()'.includes(src[j])) {
+    const c = src[j];
+    if (c === "'") {
+      quoted = true;
+      const k = src.indexOf("'", j + 1);
+      const end = k < 0 ? src.length : k;
+      delim += src.slice(j + 1, end);
+      j = end + 1;
+    } else if (c === '"') {
+      quoted = true;
+      j += 1;
+      while (j < src.length && src[j] !== '"') {
+        if (src[j] === '\\' && j + 1 < src.length) j += 1;
+        delim += src[j];
+        j += 1;
+      }
+      j += 1;
+    } else if (c === '\\') {
+      quoted = true;
+      delim += src[j + 1] ?? '';
+      j += 2;
+    } else {
+      delim += c;
+      j += 1;
+    }
+  }
+  return delim === '' ? null : { delim, strip, quoted, next: j };
+}
+
+// Skips a here-document body starting at `start` (just after the newline that ends the operator's
+// line); returns [body, index after the delimiter line]. A body without a delimiter line runs to
+// the end of the input, as in bash.
+function readHeredocBody(src, start, { delim, strip }) {
+  let body = '';
+  let pos = start;
+  while (pos < src.length) {
+    const k = src.indexOf('\n', pos);
+    const end = k < 0 ? src.length : k;
+    const line = src.slice(pos, end);
+    if ((strip ? line.replace(/^\t+/, '') : line) === delim) return [body, end + 1];
+    body += `${line}\n`;
+    pos = end + 1;
+  }
+  return [body, src.length];
+}
+
+// True at `<<` that starts a here-document (not the `<<<` here-string).
+const heredocAt = (src, j) => src[j] === '<' && src[j + 1] === '<' && src[j + 2] !== '<';
 
 function readBalanced(src, start) {
   // `start` is just after `$(`; returns [body, index after the matching `)`].
   let depth = 1;
   let j = start;
+  let pending = [];
   while (j < src.length) {
     const c = src[j];
     if (c === '\\') { j += 2; continue; }
+    if (c === '$' && src[j + 1] === "'") { j = readAnsiC(src, j + 2)[1]; continue; }
     if (c === "'") { const k = src.indexOf("'", j + 1); j = k < 0 ? src.length : k + 1; continue; }
     if (c === '"') { j += 1; while (j < src.length && src[j] !== '"') j += src[j] === '\\' ? 2 : 1; j += 1; continue; }
+    if (heredocAt(src, j)) {
+      const h = readHeredocDelim(src, j + 2);
+      if (h) { pending.push(h); j = h.next; continue; }
+    }
+    if (c === '\n' && pending.length) {
+      j += 1;
+      for (const h of pending) j = readHeredocBody(src, j, h)[1];
+      pending = [];
+      continue;
+    }
     if (c === '(') depth += 1;
     else if (c === ')') { depth -= 1; if (depth === 0) return [src.slice(start, j), j + 1]; }
     j += 1;
@@ -80,13 +180,16 @@ function readBacktick(src, start) {
   return [body, j + 1];
 }
 
-// Splits a shell command line into simple commands (arrays of words, quotes removed).
+// Splits a shell command line into simple commands (arrays of words, quotes removed). Input nested
+// deeper than MAX_DEPTH yields the TOO_DEEP marker command.
 export function parse(src, depth = 0) {
+  if (depth > MAX_DEPTH) return [[TOO_DEEP]];
   const commands = [];
   let words = [];
   let word = '';
   let inWord = false;
   let dropNext = false;
+  let pending = [];
   const endWord = () => {
     if (inWord) {
       if (dropNext) dropNext = false; else words.push(word);
@@ -100,10 +203,21 @@ export function parse(src, depth = 0) {
     if (words.length) commands.push(words);
     words = [];
   };
+  const sub = (body) => commands.push(...parse(body, depth + 1));
   const nested = (body) => {
-    if (depth < MAX_DEPTH) commands.push(...parse(body, depth + 1));
+    sub(body);
     word += '$(...)';
     inWord = true;
+  };
+  // An unquoted-delimiter here-document body expands `$(...)` and backticks only.
+  const scanHeredoc = (body) => {
+    let j = 0;
+    while (j < body.length) {
+      if (body[j] === '\\') j += 2;
+      else if (body[j] === '$' && body[j + 1] === '(') { const [inner, next] = readBalanced(body, j + 2); sub(inner); j = next; }
+      else if (body[j] === '`') { const [inner, next] = readBacktick(body, j + 1); sub(inner); j = next; }
+      else j += 1;
+    }
   };
   let i = 0;
   while (i < src.length) {
@@ -111,6 +225,11 @@ export function parse(src, depth = 0) {
     if (c === '\\') {
       if (src[i + 1] !== '\n') { word += src[i + 1] ?? ''; inWord = true; }
       i += 2;
+    } else if (c === '$' && src[i + 1] === "'") {
+      const [text, next] = readAnsiC(src, i + 2);
+      word += text;
+      inWord = true;
+      i = next;
     } else if (c === "'") {
       const k = src.indexOf("'", i + 1);
       const end = k < 0 ? src.length : k;
@@ -142,9 +261,23 @@ export function parse(src, depth = 0) {
     } else if (c === ' ' || c === '\t' || c === '\r') {
       endWord();
       i += 1;
+    } else if (c === '\n' && pending.length) {
+      endCommand();
+      i += 1;
+      for (const h of pending) {
+        const [body, next] = readHeredocBody(src, i, h);
+        if (!h.quoted) scanHeredoc(body);
+        i = next;
+      }
+      pending = [];
     } else if (';&|\n()'.includes(c)) {
       endCommand();
       i += 1;
+    } else if (heredocAt(src, i) && readHeredocDelim(src, i + 2)) {
+      const h = readHeredocDelim(src, i + 2);
+      if (inWord && /^\d+$/.test(word)) { word = ''; inWord = false; } else endWord();
+      pending.push(h);
+      i = h.next;
     } else if (c === '>' || c === '<') {
       if (inWord && /^\d+$/.test(word)) { word = ''; inWord = false; } else endWord();
       i += 1;
@@ -255,19 +388,22 @@ function ghReason(tokens) {
   const group = tokens[i];
   if (group === undefined || GH_READ_GROUPS.has(group)) return null;
   if (group === 'api') return ghApiReason(tokens.slice(i + 1));
-  const rest = tokens.slice(i + 1);
-  if (rest.includes('--help') || rest.includes('-h')) return null;
-  const action = tokens[skipOptions(tokens, i + 1, GH_OPTS_WITH_ARG)];
+  // Help counts only directly after the group or the action, never as a later option's value.
+  if (HELP.has(tokens[i + 1])) return null;
+  const a = skipOptions(tokens, i + 1, GH_OPTS_WITH_ARG);
+  const action = tokens[a];
   if (action === undefined) return null;
+  if (HELP.has(tokens[a + 1])) return null;
   if (group === 'auth') return action === 'status' ? null : `gh auth ${action}`;
-  return GH_READ_ACTIONS.has(action) ? null : `gh ${group} ${action}`;
+  return GH_READ_ACTIONS.has(action) || action.endsWith('-list') ? null : `gh ${group} ${action}`;
 }
 
 export function bashReason(command, depth = 0) {
-  for (const raw of parse(command)) {
+  for (const raw of parse(command, depth)) {
+    if (raw[0] === TOO_DEEP) return `command nested deeper than ${MAX_DEPTH} levels (uninspectable)`;
     const { words, scripts } = resolve(raw);
     for (const script of scripts) {
-      const reason = depth < MAX_DEPTH ? bashReason(script, depth + 1) : null;
+      const reason = bashReason(script, depth + 1);
       if (reason) return reason;
     }
     if (words.length === 0) continue;
@@ -280,14 +416,20 @@ export function bashReason(command, depth = 0) {
 
 export function mcpReason(toolName, toolInput) {
   if (!toolName.startsWith('mcp__')) return null;
-  const tool = toolName.split('__').pop();
+  const parts = toolName.split('__');
+  const server = parts[1] ?? '';
+  const tool = parts.slice(2).join('__');
+  if (MCP_LOCAL_SERVERS.has(server)) return null;
   if (tool === 'run_in_terminal') {
     const command = toolInput?.command;
     if (typeof command !== 'string') return `terminal command without an inspectable command (${toolName})`;
     const reason = bashReason(command);
     return reason ? `${reason} via ${toolName}` : null;
   }
-  return MCP_WRITE_PREFIX.test(tool) || MCP_WRITE_SUFFIX.test(tool) ? `MCP tool ${toolName}` : null;
+  const words = tool.toLowerCase().split(/[_-]+/).filter(Boolean);
+  const isRead = (MCP_READ_VERBS.has(words[0]) || words.at(-1) === 'read') && !words.includes('or');
+  if (isRead) return null;
+  return words.some((w) => MCP_WRITE_VERBS.has(w)) ? `MCP tool ${toolName}` : null;
 }
 
 export function decide(input) {

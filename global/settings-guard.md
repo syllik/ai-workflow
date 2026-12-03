@@ -59,17 +59,29 @@ would block every `git push` with arguments.
 
 `hooks/subagent-guard.mjs` denies, when the hook input carries `agent_id` (a subagent caller):
 `git push`; every `gh` command except read actions (`view`, `list`, `status`, `diff`, `checks`,
-`search`, `watch`, help, `gh auth status`); `gh api` calls with a write method, with fields and no
-explicit `GET`/`HEAD`, or a GraphQL mutation or uninspectable query (`--input`, `query=@file`);
-MCP write tools (names ending in `_write` or starting with `create_`, `update_`, `add_`,
-`merge_`, `delete_`, `push_`, `fork_`, `request_`, `run_`, `rerun_`, `cancel_`, `submit_`,
-`assign_`, `dismiss_`, `star_`, `unstar_`, `send_` or `start_`, which covers
-`mcp__ccd_session__start_session` and `mcp__ccd_session_mgmt__send_message`); and
-`mcp__terminal__run_in_terminal` calls whose `command` fails the same Bash check (or has no
-`command`). Bash commands are split by a quote-aware tokenizer that also checks `$(...)`,
-backtick bodies, `sh|bash|zsh -c` strings, `eval` and `env -S`. Main-session calls pass.
+`search`, `watch`, `checkout`, `clone`, `download`, any action ending in `-list`, help directly
+after the group or action, `gh help`, `gh auth status`); `gh api` calls with a write method, with
+fields and no explicit `GET`/`HEAD`, or a GraphQL mutation or uninspectable query (`--input`,
+`query=@file`); MCP write tools: any `_`-separated word of the tool part after
+`mcp__<server>__` is one of `send`, `reply`, `forward`, `create`, `update`, `delete`, `set`,
+`edit`, `buy`, `batch`, `add`, `merge`, `push`, `fork`, `request`, `run`, `rerun`, `cancel`,
+`submit`, `assign`, `dismiss`, `star`, `unstar`, `start`, `stop`, `archive`, `bind`, `unbind`,
+`write` or `open` (this covers `start_session`, `send_message`, `set_auto_merge` and
+`open_terminal_tab`), unless the tool is a read (first word `get`, `list`, `read`, `search`,
+`find`, `query`, `count`, `aggregate`, `fetch`, `describe`, `view`, `whoami` or `wait`, or last
+word `read`, and not an `x_or_y` tool such as `get_or_create_drive`), and except the local
+`mcp__ccd_turn__*` UI tools; `mcp__terminal__run_in_terminal` calls whose `command` fails the
+same Bash check (or has no `command`); and commands nested deeper than 8 levels
+(uninspectable). Bash commands are split by a quote-aware tokenizer that also checks `$(...)`,
+backtick bodies, `sh|bash|zsh -c` strings, `eval` and `env -S`; here-document bodies are skipped
+up to their delimiter line (with an unquoted delimiter only their `$(...)` and backtick bodies are
+checked), and `$'...'` honours backslash escapes. Main-session calls pass.
 
-Copy or symlink the hook to `~/.claude/hooks/` and register it. Use an absolute `node` path:
+Copy the hook to `~/.claude/hooks/` and register it; re-copy it after each merge that changes
+it. Do not symlink it into a working tree: with `"onFailure": "block"`, a broken edit there
+blocks every Bash and MCP call in every session. Recovery: the `Edit` tool is not matched by the
+hook, so remove or fix the registration in `~/.claude/settings.json` with `Edit` or by hand.
+Use an absolute `node` path:
 the desktop app's hook PATH may not contain `node`, and a hook that fails to start would
 otherwise let every call through. `"onFailure": "block"` blocks the tool call when the hook
 fails to start, crashes or times out (Claude Code v2.1.295 or later; see "Block the action when
@@ -118,6 +130,12 @@ If step 2 is not denied, the hook is not running; fix the registration before re
   subagents, the rest remains a written rule.
 - Values built at run time (for example `g=git; $g push`) are not resolved; the hook is a guard
   against mistakes, not a sandbox.
+- Commands run by other programs are not seen: `find ... -exec git push`, `xargs` with
+  constructed arguments (`echo push | xargs git`) and git aliases that push.
+- Browser automation (`mcp__Claude_Browser__*`, `mcp__claude-in-chrome__*`) and computer-use
+  (`mcp__computer-use__*`) tools are not covered; a write made by clicking or typing in a page or
+  app is not detected (only tool names that contain a write verb, such as `tabs_create`, are
+  denied).
 
 ## Sandbox
 
