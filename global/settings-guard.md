@@ -87,9 +87,11 @@ whose `command` fails the same Bash check (or has no `command`); and commands ne
 `$(...)`, `<(...)`, zsh `=(...)` and backtick bodies, `sh|bash|zsh -c` strings, `eval` and
 `env -S`; here-document bodies are skipped up to their delimiter line (with an unquoted delimiter
 only their `$(...)` and backtick bodies are checked); a shell without `-c` that reads its script
-from stdin (`bash <<'EOF'`, `sh -s <<'EOF'`, `bash -s <<<'...'`, a script file `/dev/stdin`,
-`/dev/fd/0` or `/proc/<pid>/fd/0` such as `/proc/self/fd/0` or `/proc/$$/fd/0`, matched after
-`//`, `/./` and `..` are resolved, or `source`/`.` of one of those files) and has a
+from stdin (`bash <<'EOF'`, `sh -s <<'EOF'`, `bash -s <<<'...'`, a script file whose last path
+component, after `//`, `/./` and `..` are resolved, is `stdin` or all zeros under a component
+`fd`, whatever comes before (`/dev/stdin`, `/dev/fd/00`, `/proc/$$/fd/0`,
+`/proc/self/task/<tid>/fd/0`, `../../dev/stdin`, `~/../dev/stdin`, a relative `stdin`), or
+`source`/`.` of such a file) and has a
 here-document or here-string on its own command, or a pipe from `cat <<EOF`, `echo` or `printf`,
 has that text checked as a script. Shell options may start with `-` or `+`; each `o`/`O` in a
 short option cluster, `--rcfile` and `--init-file` take an argument, and any `-c`/`+c` cluster
@@ -113,9 +115,11 @@ next command across a newline, a comment or a here-document body, and every comm
 subshell or `{ ...; }` group it feeds, so `curl ... |` followed by `sh` on the next line,
 `... | (cd /tmp && sh)` and `... | { true; sh; }` are checked. `<<` inside arithmetic
 (`((...))`, `$((...))`, `$[...]`) is a shift, not a here-document; `$'...'` escapes are
-decoded as bash does (`\xHH`, braced `\x{H...}`, `\uHHHH`, `\UHHHHHHHH`, octal `\NNN`, `\cX` and
-the single-character escapes; a NUL ends the text); a `$"..."` locale string is quoted like
-`"..."`; and a zsh `=cmd` command word names the program `cmd` (`=git push` is denied).
+decoded as bash does (`\xHH`, braced `\x{H...}` by its last two hex digits (the low byte),
+`\uHHHH`, `\UHHHHHHHH`, octal `\NNN`, `\cX` and the single-character escapes; a NUL ends the
+text); a `$"..."` locale string is quoted like `"..."`; a zsh `=cmd` command word names the
+program `cmd` (`=git push` is denied); and the zsh precommand modifier `-` is skipped like
+`command` or `noglob` (`- git push` is denied).
 Main-session calls pass.
 
 Copy the hook to `~/.claude/hooks/` and register it; re-copy it after each merge that changes
@@ -175,7 +179,8 @@ If step 2 is not denied, the hook is not running; fix the registration before re
   script piped in from a file, another program or an unknown left side (`cat script.sh | sh`,
   `curl ... | sh`, `(cat s.sh) | sh`), stdin text built at run time and a process substitution
   used as the script (`bash <(curl ...)`, `bash < <(curl ...)`, `bash =(curl ...)`) cannot be
-  inspected and are denied; so are `curl ... | bash /dev/stdin` and `curl ... | sh /proc/$$/fd/0`.
+  inspected and are denied; so are `curl ... | bash /dev/stdin`, `curl ... | sh /proc/$$/fd/0`
+  and `curl ... | bash ../../dev/stdin`.
   A script run as a file (`bash script.sh`) or redirected from one (`sh < script.sh`) is not
   inspected.
 - A pipe into a shell inside a compound command (`curl ... | if true; then sh; fi`, `while`

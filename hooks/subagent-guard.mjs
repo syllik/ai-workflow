@@ -43,7 +43,8 @@ import { fileURLToPath } from 'node:url';
 const MAX_DEPTH = 8;
 const TOO_DEEP = '\u0000too-deep';
 const KEYWORDS = new Set(['if', 'then', 'else', 'elif', 'do', 'while', 'until', '!', '{', '}', 'fi', 'done', 'coproc']);
-// Wrapper programs and their options that take a separate argument.
+// Wrapper programs and their options that take a separate argument; `-` is the zsh precommand
+// modifier (`- git push` runs `git push`).
 const WRAPPERS = new Map([
   ['sudo', ['-u', '-g', '-h', '-p', '-C', '-D', '-r', '-t', '-U', '-T', '--user', '--group', '--host',
     '--prompt', '--chdir', '--role', '--type', '--other-user', '--close-from', '--command-timeout']],
@@ -56,7 +57,7 @@ const WRAPPERS = new Map([
     '--arg-file', '--replace', '--max-lines', '--eof', '--max-chars']],
   ['exec', ['-a']],
   ['time', ['-f', '-o', '--format', '--output']],
-  ['command', []], ['builtin', []], ['nohup', []], ['noglob', []], ['nocorrect', []]
+  ['command', []], ['builtin', []], ['nohup', []], ['noglob', []], ['nocorrect', []], ['-', []]
 ].map(([name, opts]) => [name, new Set(opts)]));
 const SHELLS = new Set(['bash', 'sh', 'zsh', 'dash', 'ksh']);
 // Long shell options that take a separate argument; in a short cluster each `o`/`O` takes one.
@@ -92,17 +93,17 @@ const STDIN_SOURCES = new Set(['cat', 'echo', 'printf']);
 // stdinScript result for stdin text that is built at run time (denied).
 const RUNTIME = false;
 
-// A script file name that is the shell's own stdin, after `//`, `/./` and `..` are resolved:
-// `/dev/stdin`, `/dev/fd/0` or `/proc/<pid>/fd/0` (`/proc/self`, `/proc/$$`, `/proc/thread-self`).
+// A script file name that may be the shell's own stdin, judged by its ending after `//`, `/./` and
+// `..` are resolved, whatever comes before (relative, `~`, `$HOME`, `/proc/self/task/<tid>`): the
+// last component is `stdin`, or is all zeros with the parent component `fd` (`/dev/fd/00`).
 function isStdinFile(token) {
-  if (!token.startsWith('/')) return false;
   const parts = [];
   for (const part of token.split('/')) {
     if (part === '..') parts.pop();
     else if (part !== '' && part !== '.') parts.push(part);
   }
-  const path = `/${parts.join('/')}`;
-  return path === '/dev/stdin' || path === '/dev/fd/0' || /^\/proc\/[^/]+\/fd\/0$/.test(path);
+  const last = parts.at(-1);
+  return last === 'stdin' || (/^0+$/.test(last ?? '') && parts.at(-2) === 'fd');
 }
 
 const base = (token) => token.split('/').pop();
@@ -130,7 +131,8 @@ function hasBraceExpansion(token) {
 const ANSI_C_SIMPLE = { a: '\u0007', b: '\b', e: '\u001b', E: '\u001b', f: '\f', n: '\n', r: '\r', t: '\t', v: '\v',
   '\\': '\\', "'": "'", '"': '"', '?': '?' };
 // [pattern with the digits as group 1, radix, mask]; bash keeps only the low byte of octal and
-// `\x` values. The braced `\x{H...}` takes every hex digit and an optional closing `}`.
+// `\x` values. The braced `\x{H...}` takes every hex digit and an optional closing `}`, and only
+// its last two digits (the low byte) are decoded, so a long run of digits loses no precision.
 const ANSI_C_NUMERIC = [[/^([0-7]{1,3})/, 8, 0xff], [/^x\{([0-9A-Fa-f]*)\}?/, 16, 0xff],
   [/^x([0-9A-Fa-f]{1,2})/, 16, 0xff], [/^u([0-9A-Fa-f]{1,4})/, 16, null], [/^U([0-9A-Fa-f]{1,8})/, 16, null]];
 
@@ -151,7 +153,8 @@ function readAnsiC(src, start) {
       if (Object.hasOwn(ANSI_C_SIMPLE, e)) { piece = ANSI_C_SIMPLE[e]; step = 2; }
       else if (numeric) {
         const [m, radix, mask] = numeric;
-        const value = m[1] === '' ? 0 : Number.parseInt(m[1], radix);
+        const digits = m[0].startsWith('x{') ? m[1].slice(-2) : m[1];
+        const value = Number.parseInt(digits || '0', radix);
         const code = mask === null ? value : value & mask;
         piece = code > 0x10ffff ? '�' : String.fromCodePoint(code);
         step = 1 + m[0].length;
@@ -480,8 +483,8 @@ function skipOptions(tokens, start, withArg) {
 // Strips keywords, assignments and wrappers; returns { words, scripts, stdinShell } where scripts
 // are strings that run as commands of their own (`sh -c`, `eval`, `env -S`) and stdinShell marks a
 // shell that reads its script from stdin (no `-c`, and `-s` or no script file; never one run by
-// `xargs`, whose stdin is not the pipe; a script file or `source`/`.` file that is `/dev/stdin`,
-// `/dev/fd/0` or `/proc/self/fd/0` also reads stdin). procScript marks a shell, `source` or `.`
+// `xargs`, whose stdin is not the pipe; a script file or `source`/`.` file that isStdinFile
+// matches, such as `/dev/stdin`, `/dev/fd/0` or `../dev/stdin`, also reads stdin). procScript marks a shell, `source` or `.`
 // whose script file is a process substitution (`bash <(curl ...)`, `bash =(curl ...)`).
 // runtimeScript marks a `-c` script that is exactly one command substitution (`sh -c "$(curl ...)"`).
 function resolve(tokens) {

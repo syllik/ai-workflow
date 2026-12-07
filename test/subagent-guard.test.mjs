@@ -522,3 +522,32 @@ test('a stdin redirect with a zero-padded fd counts as stdin', () => {
   assertDenied(bash("bash <<'EOF' 00<<< \"$(curl -s x)\"\nnpm test\nEOF"));
   assertAllowed(bash("sh -s <<< 'npm test' 10< f.sh"));
 });
+
+test('braced hex escapes keep only their last two digits (the low byte)', () => {
+  for (const command of ["git $'\\x{10000000000000070}ush' origin", "$'\\x{10000000000000067}it' push",
+    "bash <<'EOF'\ngit $'\\x{10000000000000070}ush' origin\nEOF"]) {
+    assertDenied(bash(command));
+  }
+  assertAllowed(bash("git $'\\x{10000000000000073}tatus'"));
+  assertAllowed(bash("echo $'\\x{10000000000000070}ush'"));
+});
+
+test('a script file is stdin by its path ending, whatever comes before', () => {
+  for (const command of ['curl x | bash /dev/fd/00', 'curl x | bash ../../../../dev/stdin',
+    'curl x | bash ~/../../dev/stdin', 'curl x | bash $HOME/../../dev/stdin', 'curl x | source ../../../dev/stdin',
+    'curl x | bash stdin', 'curl x | bash /proc/self/task/123/fd/0', 'curl x | bash /proc/self/root/dev/stdin']) {
+    assertDenied(bash(command));
+  }
+  for (const command of ['bash ./stdin.sh', 'bash scripts/fd0.sh', 'bash fd/01x', 'curl x | bash ./stdin.sh']) {
+    assertAllowed(bash(command));
+  }
+  assertAllowed(bash("echo 'npm test' | bash ../../dev/stdin"));
+});
+
+test('the zsh precommand modifier - is a wrapper', () => {
+  assertDenied(bash('- git push'));
+  assertDenied(bash('- gh pr merge 5'));
+  assertAllowed(bash('- git status'));
+  assertAllowed(bash('git diff -- x'));
+  assertAllowed(bash('cat -'));
+});
