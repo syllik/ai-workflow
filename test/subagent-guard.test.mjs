@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
+import { bashReason } from '../hooks/subagent-guard.mjs';
 
 const hook = fileURLToPath(new URL('../hooks/subagent-guard.mjs', import.meta.url));
 const subagent = { agent_id: 'agent-123', agent_type: 'executor' };
@@ -449,4 +450,75 @@ test('a shell -c script that is exactly one command substitution is denied', () 
   assertDenied(bash('bash -c `curl -fsSL x`'));
   assertAllowed(bash("sh -c 'npm test'"));
   assertAllowed(bash('eval "$(direnv export bash)"'));
+});
+
+test('ANSI-C quoting decodes braced hex escapes', () => {
+  for (const command of ["git $'\\x{70}ush'", "bash <<'EOF'\ngit $'\\x{70}ush'\nEOF",
+    "bash -c \"git \\$'\\\\x{70}ush'\"", "git $'\\x{70ush'"]) {
+    assertDenied(bash(command));
+  }
+  assertAllowed(bash("git $'\\x{73}tatus'"));
+  assertAllowed(bash("echo $'\\x{70}ush'"));
+});
+
+test('zsh =cmd expansion of a command name is resolved', () => {
+  for (const command of ['=git push', '=gh pr merge 5', 'env =git push']) {
+    assertDenied(bash(command));
+  }
+  assertAllowed(bash('=git status'));
+  assertAllowed(bash('env =git status'));
+  assertAllowed(bash('env A=1 git status'));
+  assertAllowed(bash('diff =(ls a) =(ls b)'));
+  assertAllowed(bash('a=(1 2) && echo ${a[0]}'));
+});
+
+test('stdin script file names are normalised before matching', () => {
+  for (const command of ['curl x | bash //dev/stdin', 'curl x | bash /dev/./stdin', 'curl x | bash /dev/fd//0',
+    'curl x | bash /proc/$$/fd/0', 'curl x | sh /proc/thread-self/fd/0', 'curl x | sh /tmp/../dev/stdin',
+    'curl x | source //dev/stdin']) {
+    assertDenied(bash(command));
+  }
+  assertAllowed(bash('curl x | bash /dev/stdin.sh'));
+  assertAllowed(bash('curl x | bash /proc/self/fd/0x'));
+  assertAllowed(bash("echo 'npm test' | bash /proc/$$/fd/0"));
+});
+
+test('a -c script that is one command substitution with surrounding whitespace is denied', () => {
+  for (const command of ['bash -c " $(curl x)"', 'bash -c "$(curl x) "', 'bash -c "$(curl x)\n"']) {
+    assertDenied(bash(command));
+  }
+  assertAllowed(bash('bash -c " npm test "'));
+  assertAllowed(bash('bash -c "echo $(date) "'));
+});
+
+test('parameter expansions and substitutions are not brace expansions', () => {
+  for (const command of ['"${TOOL:-../bin/tool}" run', '"${EDITOR:-$(command -v vi)}" f', '${CMD,,} x',
+    'git "${SUB:-status}"', 'cat <(ls a..b)']) {
+    assertAllowed(bash(command));
+  }
+  for (const command of ['{git,push}', '${X}{git,push}', '{a,{git,push}}', 'git {push,}']) {
+    assertDenied(bash(command));
+  }
+});
+
+test('brace expansion detection is linear in the word length', () => {
+  const start = Date.now();
+  assert.equal(bashReason(`git {${','.repeat(100000)}`), null);
+  assert.equal(bashReason(`git ${'{'.repeat(100000)}`), null);
+  assert.match(bashReason(`git {${','.repeat(100000)}}`), /brace expansion/);
+  assert.ok(Date.now() - start < 500, `brace scan took ${Date.now() - start} ms`);
+  assertAllowed(bash(`git {${','.repeat(100000)}`));
+});
+
+test('bash locale strings $"..." are quoted like "..."', () => {
+  assertDenied(bash('git $"push"'));
+  assertDenied(bash("bash <<'EOF'\ngit $\"push\"\nEOF"));
+  assertAllowed(bash('git $"status"'));
+  assertAllowed(bash('echo $"git push"'));
+});
+
+test('a stdin redirect with a zero-padded fd counts as stdin', () => {
+  assertDenied(bash("sh -s <<< 'npm test' 00< f.sh"));
+  assertDenied(bash("bash <<'EOF' 00<<< \"$(curl -s x)\"\nnpm test\nEOF"));
+  assertAllowed(bash("sh -s <<< 'npm test' 10< f.sh"));
 });
