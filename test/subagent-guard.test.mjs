@@ -582,3 +582,34 @@ test('a shell or source script file glob that may expand to stdin or a file desc
     assertAllowed(bash(command));
   }
 });
+
+test('a script file bracket expression counts as any one character, POSIX classes included', () => {
+  for (const command of ["echo 'echo hi' | bash /dev/std[[:alpha:]]n", "echo 'echo hi' | bash /dev/std[!]]n",
+    "echo 'echo hi' | bash /dev/fd/[[:digit:]]", "bash /dev/fd/[3[:upper:]] 3<<<'echo hi'",
+    "echo 'echo hi' | (source /dev/std[[:alpha:]]n)", 'bash /dev/[[:lower:]]tdin', 'bash /dev/std[[=i=]]n',
+    "bash /dev/fd/[^]] 3<<<'git push'", "bash /dev/[!]]d/3 3<<<'git push'", 'bash /dev/fd/[[:digit:]][[:digit:]]']) {
+    assertDenied(bash(command));
+  }
+  for (const command of ['bash scripts/[[:alpha:]]*.sh', 'bash /tmp/fd/x[ab].sh', 'bash data/[0-9]']) {
+    assertAllowed(bash(command));
+  }
+});
+
+test('zsh EXTENDED_GLOB operators in a script file fail closed', () => {
+  for (const command of ["bash /dev/fd/3# 3<<<'x'", 'bash /dev/fd/[3-9]~4', 'bash /dev/fd/^[0-2]', 'bash /dev/^x']) {
+    assertDenied(bash(command));
+  }
+  for (const command of ['bash ~/x.sh', 'bash scripts/a#b.sh', 'source ~/.bashrc']) {
+    assertAllowed(bash(command));
+  }
+});
+
+test('script file glob and brace checks stay fast on long input', () => {
+  let start = performance.now();
+  assert.equal(bashReason(`bash /dev/${'*'.repeat(200)}x`), null);
+  assert.match(bashReason(`bash /dev/${'*'.repeat(200)}n`), /uninspectable/);
+  assert.ok(performance.now() - start < 500, 'runs of * are collapsed');
+  start = performance.now();
+  assert.match(bashReason(`bash ${'{'.repeat(16000)}/dev/std{in,}`), /uninspectable/);
+  assert.ok(performance.now() - start < 500, 'brace groups are paired in one pass');
+});

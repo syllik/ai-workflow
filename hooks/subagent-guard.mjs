@@ -114,47 +114,66 @@ function pathParts(token) {
   return parts;
 }
 
-// A glob character (`*`, `?`, `[`) in a word; quoting is not tracked, so a quoted one counts too.
-const hasGlob = (token) => /[*?[]/.test(token);
+// A glob character in a word: `*`, `?`, `[`, and the zsh EXTENDED_GLOB operators `#`, `^` and a
+// `~` that does not start the word. Quoting is not tracked, so a quoted one counts too.
+const hasGlob = (token) => /[*?[#^]/.test(token) || /.~/.test(token);
 
-// A regular expression for one glob path component (`*`, `?`, `[...]`, `[!...]`).
-function globRegExp(component) {
-  let re = '';
+// End of the bracket expression that opens at `start`, found as POSIX does: a leading `!` or `^`,
+// then a leading `]`, then `[:...:]`, `[=...=]` and `[.....]` are part of it. -1 when unterminated.
+function bracketEnd(component, start) {
+  let k = start + 1;
+  if (component[k] === '!' || component[k] === '^') k += 1;
+  if (component[k] === ']') k += 1;
+  while (k < component.length) {
+    const c = component[k];
+    if (c === ']') return k;
+    if (c === '[' && ':=.'.includes(component[k + 1] ?? '')) {
+      const close = component.indexOf(`${component[k + 1]}]`, k + 2);
+      if (close < 0) return -1;
+      k = close + 2;
+    } else k += 1;
+  }
+  return -1;
+}
+
+// A glob path component as a list of pieces: a literal character, ONE (any one character) or ANY
+// (any run). It over-approximates the names the component can match: every bracket expression is
+// ONE, runs of `*` collapse into one ANY, zsh `x#`/`x##` turn the piece before into ANY, a
+// non-leading `~` (exclusion) drops the rest, and `^` (negation) makes the whole component match
+// anything (null).
+const ONE = { one: true };
+const ANY = { any: true };
+function globPieces(component) {
+  const pieces = [];
+  const add = (piece) => { if (piece !== ANY || pieces.at(-1) !== ANY) pieces.push(piece); };
   for (let k = 0; k < component.length; k += 1) {
     const c = component[k];
-    if (c === '*') re += '.*';
-    else if (c === '?') re += '.';
+    if (c === '^') return null;
+    if (c === '~' && k > 0) break;
+    if (c === '*') add(ANY);
+    else if (c === '?') add(ONE);
+    else if (c === '#') { pieces.pop(); add(ANY); }
     else if (c === '[') {
-      const close = component.indexOf(']', k + 2);
-      if (close < 0) { re += '\\['; continue; }
-      let body = component.slice(k + 1, close);
-      const negate = body[0] === '!' || body[0] === '^';
-      if (negate) body = body.slice(1);
-      re += `[${negate ? '^' : ''}${body.replace(/[\\\]^]/g, '\\$&')}]`;
-      k = close;
-    } else re += c.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const end = bracketEnd(component, k);
+      if (end < 0) add(c);
+      else { add(ONE); k = end; }
+    } else add(c);
   }
-  try { return new RegExp(`^${re}$`); } catch { return /^.*$/; }
+  return pieces;
+}
+
+// True when a glob path component can match `name`.
+function globMatches(component, name) {
+  const pieces = globPieces(component);
+  if (pieces === null) return true;
+  const re = pieces.map((p) => (p === ANY ? '.*' : p === ONE ? '.' : p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))).join('');
+  return new RegExp(`^${re}$`, 's').test(name);
 }
 
 // True when a glob path component can match some all-digit name.
 function globMatchesDigits(component) {
-  const digits = '0123456789';
-  for (let k = 0; k < component.length; k += 1) {
-    const c = component[k];
-    if (c === '*' || c === '?') continue;
-    if (c === '[') {
-      const close = component.indexOf(']', k + 2);
-      if (close >= 0) {
-        const re = globRegExp(component.slice(k, close + 1));
-        if (![...digits].some((d) => re.test(d))) return false;
-        k = close;
-        continue;
-      }
-    }
-    if (!digits.includes(c)) return false;
-  }
-  return component.length > 0;
+  const pieces = globPieces(component);
+  return pieces === null || (pieces.length > 0 && pieces.every((p) => p === ANY || p === ONE || /^\d$/.test(p)));
 }
 
 // The words a brace expansion (`{a,b}`; `{x..y}` counts as `*`) yields, or null past 64 words.
@@ -171,22 +190,23 @@ function braceWords(token) {
   return out;
 }
 
+// The first brace group to close that is a brace expansion: { start, end, alts }. One pass with a
+// stack of open braces; a `${...}` parameter expansion is not one, and `{x..y}` yields `*`.
 function firstBraceGroup(s) {
+  const open = [];
   for (let k = 0; k < s.length; k += 1) {
-    if (s[k] !== '{' || s[k - 1] === '$') continue;
-    let depth = 0;
-    let from = k + 1;
-    const alts = [];
-    for (let m = k; m < s.length; m += 1) {
-      if (s[m] === '{') depth += 1;
-      else if (s[m] === '}') {
-        depth -= 1;
-        if (depth > 0) continue;
-        if (alts.length) return { start: k, end: m, alts: [...alts, s.slice(from, m)] };
-        if (s.slice(k + 1, m).includes('..')) return { start: k, end: m, alts: ['*'] };
-        break;
-      } else if (s[m] === ',' && depth === 1) { alts.push(s.slice(from, m)); from = m + 1; }
-    }
+    const c = s[k];
+    if (c === '{') open.push({ start: k, param: s[k - 1] === '$', commas: [], seq: false });
+    else if (c === '}' && open.length) {
+      const group = open.pop();
+      if (group.param) continue;
+      if (group.commas.length) {
+        const cuts = [group.start, ...group.commas, k];
+        return { start: group.start, end: k, alts: cuts.slice(1).map((cut, n) => s.slice(cuts[n] + 1, cut)) };
+      }
+      if (group.seq) return { start: group.start, end: k, alts: ['*'] };
+    } else if (open.length && c === ',') open.at(-1).commas.push(k);
+    else if (open.length && c === '.' && s[k + 1] === '.') open.at(-1).seq = true;
   }
   return null;
 }
@@ -197,8 +217,9 @@ function firstBraceGroup(s) {
 // expansion, a zsh numeric range (`<->`) or a glob group (`(...)`, `@(...)`) mid-word (`globWord`)
 // is denied when it may expand to such a file or to stdin: judged by its ending as isStdinFile
 // does, the last component can match `stdin`, or can match an all-digit name under a parent that
-// can match `fd` (`/dev/std?`, `/dev/*/0`, `/dev/fd/[3]`, `/dev/std{in,}`). Globs that cannot
-// reach one (`scripts/*.sh`) are allowed.
+// can match `fd` (`/dev/std?`, `/dev/*/0`, `/dev/fd/[3]`, `/dev/std{in,}`), with every bracket
+// expression taken as any one character and zsh EXTENDED_GLOB operators over-approximated
+// (globPieces). Globs that cannot reach one (`scripts/*.sh`) are allowed.
 function scriptFileReason(token, globWord) {
   if (globWord) return 'shell script file uses a zsh glob range or group (uninspectable)';
   const brace = hasBraceExpansion(token);
@@ -213,8 +234,8 @@ function scriptFileReason(token, globWord) {
     }
     if (brace && isStdinFile(word)) return 'shell script file built by brace expansion may be stdin (uninspectable)';
     if (!hasGlob(word)) continue;
-    const fdParent = parent !== undefined && globRegExp(parent).test('fd');
-    if (globRegExp(last).test('stdin') || (fdParent && globMatchesDigits(last))) {
+    const fdParent = parent !== undefined && globMatches(parent, 'fd');
+    if (globMatches(last, 'stdin') || (fdParent && globMatchesDigits(last))) {
       return 'shell script file glob may expand to stdin or a file descriptor (uninspectable)';
     }
   }

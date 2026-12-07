@@ -109,8 +109,11 @@ file is a file descriptor other than stdin (last component all digits, not all z
 component `fd`: `bash /dev/fd/3 3<<<'...'`, `. /dev/fd/5`, `bash /proc/self/fd/3`), a script file
 whose glob, brace expansion or zsh range may expand to stdin or such a descriptor (after
 expanding braces, the last component can match `stdin`, or can match an all-digit name under a
-parent that can match `fd`: `bash /dev/stdi?`, `bash /dev/fd/[0]`, `bash /dev/std{in,}`,
-`bash /dev/*/0`; `bash scripts/*.sh` passes), a script file cut short by a mid-word zsh numeric
+parent that can match `fd`, judged loosely: every bracket expression, POSIX classes such as
+`[[:alpha:]]` and `[!]]` included, counts as any one character, and the zsh EXTENDED_GLOB
+operators `#`, `^` and a `~` that does not start the word widen the match: `bash /dev/stdi?`,
+`bash /dev/fd/[0]`, `bash /dev/std[[:alpha:]]n`, `bash /dev/std{in,}`, `bash /dev/*/0`,
+`bash /dev/fd/^[0-2]`; `bash scripts/*.sh` and `bash scripts/a#b.sh` pass), a script file cut short by a mid-word zsh numeric
 range or glob group (`bash /dev/fd/<->`, `bash /dev/std(in)`, bash `@(...)`), a `-c` script that is exactly one command
 substitution, surrounding whitespace ignored (`sh -c "$(curl ...)"`, `sh -c " $(curl ...) "`;
 `eval "$(...)"` is not denied), a command name, git subcommand or `gh` group or action that
@@ -192,7 +195,10 @@ If step 2 is not denied, the hook is not running; fix the registration before re
   The glob check does not track quotes, so a quoted literal such as `bash '/dev/std*'` is also
   denied; it does not resolve symlinks or the working directory (`cd /dev/fd && bash 3` and a
   link to `/dev/stdin` pass), and a zsh range or group that starts a word (`bash <->`) is not
-  seen.
+  seen. Some globs that cannot reach stdin are denied too (`bash logs/*`, `bash *`, `bash ./fd/3`).
+  Other ways to name a script file are not checked: `BASH_ENV` or `ENV` set to a descriptor or
+  stdin (`BASH_ENV=/dev/fd/3 bash x.sh 3<<<'...'`), and bash 5.3 `source -p PATH file`, where the
+  guard takes `-p` as the file.
   A script run as a file (`bash script.sh`) or redirected from one (`sh < script.sh`) is not
   inspected.
 - A pipe into a shell inside a compound command (`curl ... | if true; then sh; fi`, `while`
