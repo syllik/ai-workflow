@@ -10,4 +10,4 @@ Publish one final commit + one push; never rewrite published history. Review onl
 
 New `workspace.yaml` projects sync `syllik/syllik` `docs/workspace.md` and `docs/repositories.md`; `README.md` stays a stable workspace link. No deployment/merge settings change.
 
-ChipIn pre-PR routing: use `scripts/workspace/chipin-admission-route.mjs` at executable planning, Executor start, publication, review and correction (see `global/core.md`). Only fresh exact-Issue/revision `chipin-issue-admission/v1` INTAKE_COMPLETE plus separate approval/context passes. Issue owns spec; Organization Issue Fields metadata; Project #5 Status workflow, not authority. Trello is read-only history. Descriptions use `Problem -> Outcome -> Acceptance -> Dependencies -> References`; evidence in results/comments.
+A project may define its own canon or Issue admission gate, named in its repositories' `AGENTS.md`; it wins there for roles, gates and routing (`global/core.md`). Descriptions use `Problem -> Outcome -> Acceptance -> Dependencies -> References`; evidence in results/comments.

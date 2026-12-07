@@ -45,14 +45,6 @@ project, prompt, task, or history file without a concrete reason.
 * Do not perform unrelated refactoring.
 * Never store secrets, credentials, tokens, private keys, or `.env` contents.
 * User-facing explanations and documentation should be in English for agent-executable workflow files; retain technical identifiers in English.
-
-## Canonical ChipIn task model
-
-- Task identity is `ChipIn-one/<repository>#<issue-number>`.
-- The GitHub Issue title/body is the task specification and dependency record.
-- Organization Issue Fields are canonical structured metadata; Project #5 (`ChipIn Development`) Status is canonical workflow state.
-- Trello is historical/read-only reference only; there is no bidirectional synchronization.
-- Issue or Project state never authorizes AI execution; explicit human approval provenance is required.
 <!-- ai-workflow:agents-routing:start -->
 Canonical AI routing:
 1. Read the canonical workflow: https://github.com/syllik/ai-workflow/blob/HEAD/FLOW.md.
