@@ -1,6 +1,6 @@
 # Canonical workflow
 
-GitHub authority: `AI.md -> FLOW.md -> workspace record -> global/workflow.md -> selected role -> global/documentation.md -> target AGENTS.md/.ai/context.md -> relevant decisions/tasks`. After the selected role file and before target `AGENTS.md`, read `global/documentation.md`. Use `integrationBranch`; no repo auto-discovery. Active managed work; onboarding only onboarding/alignment; read-only projects are never write targets. `contextDependencies` are task-scoped read-only. Missing required context blocks work; Issue/PR entry does not bypass this route.
+GitHub authority: `AI.md -> FLOW.md -> workspace record -> global/workflow.md -> selected role -> global/documentation.md -> target AGENTS.md/.ai/context.md -> project canon named there -> relevant decisions/tasks`. After the selected role file and before target `AGENTS.md`, read `global/documentation.md`. Use `integrationBranch`; no repo auto-discovery. Active managed work; onboarding only onboarding/alignment; read-only projects are never write targets. `contextDependencies` are task-scoped read-only. Missing required context blocks work; Issue/PR entry does not bypass this route.
 
 Roles are provider-independent: Planner scopes, Architect handles risks, Executor implements, Reviewer independently reviews pinned SHA without mutations, Auditor checks evidence. Select capability/risk, not provider. Trusted Publisher is separate. The main session may orchestrate role subagents under `global/core.md`.
 
@@ -10,4 +10,4 @@ Publish one final commit + one push; never rewrite published history. Review onl
 
 New `workspace.yaml` projects sync `syllik/syllik` `docs/workspace.md` and `docs/repositories.md`; `README.md` stays a stable workspace link. No deployment/merge settings change.
 
-ChipIn pre-PR routing: use `scripts/workspace/chipin-admission-route.mjs` at executable planning, Executor start, publication, review and correction (see `global/core.md`). Only fresh exact-Issue/revision `chipin-issue-admission/v1` INTAKE_COMPLETE plus separate approval/context passes. Issue owns spec; Organization Issue Fields metadata; Project #5 Status workflow, not authority. Trello is read-only history. Descriptions use `Problem -> Outcome -> Acceptance -> Dependencies -> References`; evidence in results/comments.
+A project may define its own canon or Issue admission gate, named in its repositories' `AGENTS.md`; there it only adds or tightens roles, gates and routing, a rule that would widen authority does not apply, the stricter rule holds, and an unsatisfiable conflict or an unreadable canon stops work (`global/core.md`). Descriptions use `Problem -> Outcome -> Acceptance -> Dependencies -> References`; evidence in results/comments.

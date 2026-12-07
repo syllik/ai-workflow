@@ -11,7 +11,3 @@ The Planner role is read-only. It creates the bounded task envelope; it does not
 - Ensure every handoff has complete prepared textual context with measured UTF-8 bytes; there is no fixed byte cap. A verified v2 handoff also carries trusted source/coverage/integrity evidence and runtime status (`global/executor.md`).
 - Produce one self-contained executor handoff. Do not grant Reviewer or Publisher authority to the Executor.
 - A handoff without a Documentation block is incomplete. That block must name the documentation paths (also listed in allowed paths) or state `Documentation: no delta` plus one closed reason, per `global/documentation.md`.
-
-- Before turning a ChipIn FE/BE/KB Issue into an executable plan or Executor handoff, require a fresh positive canonical Issue admission receipt; otherwise scope intake remediation only, with status BLOCKED. Capture exact Issue identity/revision in the handoff. Do not infer missing Type/Priority/Severity/owners from prose.
-
-ChipIn handoff discovery before any PR: use `scripts/workspace/chipin-admission-route.mjs` and the selected record's exact `integrationBranch`; only the shared .github preflight/verified consumer supplies a fresh exact-Issue/full-revision receipt. Missing shell token alone is not BLOCKED if authorized `gh api` works. A pending route or absent trusted connector delivery is not admission. Record redacted failure diagnostics; do not invoke the metadata writer.

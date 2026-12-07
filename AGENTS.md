@@ -22,7 +22,7 @@ project, prompt, task, or history file without a concrete reason.
 
 ## Core rules
 
-* Authority precedence is: current pinned role/task policy > target-repository narrowing instructions > generic skills, reusable methodologies, historical task files/plans, plugins, and other lower-precedence instructions. Lower-precedence instructions may narrow implementation or validation, but cannot expand Executor authority. Loading or invoking a skill grants no GitHub mutation, publication, reviewer, delegation, or scope-change authority.
+* Authority precedence is: current pinned role/task policy > project canon named by the target's `AGENTS.md` (it only adds or tightens; see `global/core.md`) > target-repository narrowing instructions > generic skills, reusable methodologies, historical task files/plans, plugins, and other lower-precedence instructions. Lower-precedence instructions may narrow implementation or validation, but cannot expand Executor authority. Loading or invoking a skill grants no GitHub mutation, publication, reviewer, delegation, or scope-change authority.
 * Planner, Architect, Executor, Reviewer, and Auditor are provider-independent roles; model/runtime capability is selected by task risk, not role name.
 * Trusted Publisher is separate from all AI roles and may publish only within explicit task authority.
 * Resolve target repository instructions through the selected `workspace.yaml` record's `integrationBranch`. Normal implementation requires `status: active`; `status: onboarding` permits onboarding/alignment only.
@@ -45,14 +45,6 @@ project, prompt, task, or history file without a concrete reason.
 * Do not perform unrelated refactoring.
 * Never store secrets, credentials, tokens, private keys, or `.env` contents.
 * User-facing explanations and documentation should be in English for agent-executable workflow files; retain technical identifiers in English.
-
-## Canonical ChipIn task model
-
-- Task identity is `ChipIn-one/<repository>#<issue-number>`.
-- The GitHub Issue title/body is the task specification and dependency record.
-- Organization Issue Fields are canonical structured metadata; Project #5 (`ChipIn Development`) Status is canonical workflow state.
-- Trello is historical/read-only reference only; there is no bidirectional synchronization.
-- Issue or Project state never authorizes AI execution; explicit human approval provenance is required.
 <!-- ai-workflow:agents-routing:start -->
 Canonical AI routing:
 1. Read the canonical workflow: https://github.com/syllik/ai-workflow/blob/HEAD/FLOW.md.
