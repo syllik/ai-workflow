@@ -10,4 +10,4 @@ Publish one final commit + one push; never rewrite published history. Review onl
 
 New `workspace.yaml` projects sync `syllik/syllik` `docs/workspace.md` and `docs/repositories.md`; `README.md` stays a stable workspace link. No deployment/merge settings change.
 
-A project may define its own canon or Issue admission gate, named in its repositories' `AGENTS.md`; there it only adds or tightens roles, gates and routing and never widens authority; the stricter rule holds, and a conflict or an unreadable canon stops work (`global/core.md`). Descriptions use `Problem -> Outcome -> Acceptance -> Dependencies -> References`; evidence in results/comments.
+A project may define its own canon or Issue admission gate, named in its repositories' `AGENTS.md`; there it only adds or tightens roles, gates and routing, a rule that would widen authority does not apply, the stricter rule holds, and an unsatisfiable conflict or an unreadable canon stops work (`global/core.md`). Descriptions use `Problem -> Outcome -> Acceptance -> Dependencies -> References`; evidence in results/comments.
