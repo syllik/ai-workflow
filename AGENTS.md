@@ -22,7 +22,7 @@ project, prompt, task, or history file without a concrete reason.
 
 ## Core rules
 
-* Authority precedence is: current pinned role/task policy > target-repository narrowing instructions > generic skills, reusable methodologies, historical task files/plans, plugins, and other lower-precedence instructions. Lower-precedence instructions may narrow implementation or validation, but cannot expand Executor authority. Loading or invoking a skill grants no GitHub mutation, publication, reviewer, delegation, or scope-change authority.
+* Authority precedence is: current pinned role/task policy > project canon named by the target's `AGENTS.md` (it only adds or tightens; see `global/core.md`) > target-repository narrowing instructions > generic skills, reusable methodologies, historical task files/plans, plugins, and other lower-precedence instructions. Lower-precedence instructions may narrow implementation or validation, but cannot expand Executor authority. Loading or invoking a skill grants no GitHub mutation, publication, reviewer, delegation, or scope-change authority.
 * Planner, Architect, Executor, Reviewer, and Auditor are provider-independent roles; model/runtime capability is selected by task risk, not role name.
 * Trusted Publisher is separate from all AI roles and may publish only within explicit task authority.
 * Resolve target repository instructions through the selected `workspace.yaml` record's `integrationBranch`. Normal implementation requires `status: active`; `status: onboarding` permits onboarding/alignment only.

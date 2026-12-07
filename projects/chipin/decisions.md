@@ -13,6 +13,9 @@
   boundary; its subagents do not re-check; Reviewer checks stay as defined.
   Review runs as a fresh-context Reviewer subagent of the orchestrating session
   or in a separate session, with tiers per `global/core.md`.
+  Superseded by syllik/ai-workflow#108 (2026-12-08) for admission: the
+  "subagents do not re-check" exception is removed; admission follows the
+  ChipIn canon and `global/core.md` "Project canon".
 * Copilot Code Review is not part of the required/default workflow.
 * Deterministic CI is the merge gate.
 * The orchestrator holding the Trusted Publisher capability may stage task-owned
