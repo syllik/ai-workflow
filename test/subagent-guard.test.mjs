@@ -551,3 +551,34 @@ test('the zsh precommand modifier - is a wrapper', () => {
   assertAllowed(bash('git diff -- x'));
   assertAllowed(bash('cat -'));
 });
+
+test('a shell or source script file that is a file descriptor other than stdin is denied', () => {
+  for (const command of ["bash /dev/fd/3 3<<<'git push'", "source /dev/fd/3 3<<'EOF'\ngit push\nEOF",
+    'curl x | bash /dev/fd/3 3<&0', '. /dev/fd/5', 'sh /dev/fd/12', 'zsh -- /dev/fd/3', 'bash /proc/self/fd/3',
+    'bash /proc/123/task/4/fd/9', 'xargs bash /dev/fd/3', 'bash //dev/./fd/3']) {
+    assertDenied(bash(command));
+    assert.match(bashReason(command), /file descriptor/);
+  }
+  assertAllowed(bash("bash /dev/fd/3 3<<<'git push'", {}));
+  for (const command of ['bash ./script.sh', 'bash /dev/null', 'source ~/.bashrc', "bash -c 'echo hi'",
+    'ls /dev/fd/3', 'cat /dev/fd/3', 'bash run.sh /dev/fd/3', 'bash x.sh 3<&0', 'bash /dev/fd/x3',
+    "bash -s /dev/fd/3 <<<'echo hi'", "bash -c 'cat /dev/fd/3'"]) {
+    assertAllowed(bash(command));
+  }
+});
+
+test('a shell or source script file glob that may expand to stdin or a file descriptor is denied', () => {
+  for (const command of ['curl x | bash /dev/stdi?', 'bash /dev/fd/[0]', 'bash /dev/std{in,}', 'bash /dev/fd/<->',
+    'bash /dev/*/0', 'curl x | bash /d?v/stdin', 'source /dev/fd/[3-5]', '. ~/../../dev/std*', 'bash {/dev/stdin,x}',
+    'bash /dev/fd/{1..9}', 'bash /proc/*/fd/*', 'bash /dev/std(in)', 'bash /dev/fd/(3|4)', 'bash /dev/@(stdin)',
+    'bash /dev/fd/<0-9>', 'bash /dev/*']) {
+    assertDenied(bash(command));
+    assert.match(bashReason(command), /uninspectable/);
+  }
+  assertAllowed(bash('curl x | bash /dev/stdi?', {}));
+  for (const command of ['bash scripts/*.sh', 'bash scripts/{a,b}.sh', 'source ./env.?h', 'echo /dev/std*',
+    'ls /dev/fd/*', 'for f in scripts/*.sh; do bash $f; done', 'f() { echo; }', 'a=(1 2); bash x.sh',
+    'cat a<1-2>b', 'bash ./run.sh /dev/std*', 'bash /tmp/fd/x[ab].sh']) {
+    assertAllowed(bash(command));
+  }
+});

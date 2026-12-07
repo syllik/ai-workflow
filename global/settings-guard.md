@@ -104,7 +104,14 @@ a stdin shell with more than one stdin redirect, `0<` and `00<` included
 (`bash <<'EOF' <<< "$(curl ...)"`: bash runs the last stdin input, zsh runs both (MULTIOS); both
 are denied), a stdin shell redirected from a process substitution (`bash < <(curl ...)`),
 a shell, `source` or `.` whose script file is a process substitution (`bash <(curl ...)`,
-`bash =(curl ...)`, `source <(...)`, `source =(...)`), a `-c` script that is exactly one command
+`bash =(curl ...)`, `source <(...)`, `source =(...)`), a shell, `source` or `.` whose script
+file is a file descriptor other than stdin (last component all digits, not all zeros, under a
+component `fd`: `bash /dev/fd/3 3<<<'...'`, `. /dev/fd/5`, `bash /proc/self/fd/3`), a script file
+whose glob, brace expansion or zsh range may expand to stdin or such a descriptor (after
+expanding braces, the last component can match `stdin`, or can match an all-digit name under a
+parent that can match `fd`: `bash /dev/stdi?`, `bash /dev/fd/[0]`, `bash /dev/std{in,}`,
+`bash /dev/*/0`; `bash scripts/*.sh` passes), a script file cut short by a mid-word zsh numeric
+range or glob group (`bash /dev/fd/<->`, `bash /dev/std(in)`, bash `@(...)`), a `-c` script that is exactly one command
 substitution, surrounding whitespace ignored (`sh -c "$(curl ...)"`, `sh -c " $(curl ...) "`;
 `eval "$(...)"` is not denied), a command name, git subcommand or `gh` group or action that
 contains a brace expansion (`{git,push}`, `git {push,}`; so `echo {git,push} | sh` is denied,
@@ -180,7 +187,12 @@ If step 2 is not denied, the hook is not running; fix the registration before re
   `curl ... | sh`, `(cat s.sh) | sh`), stdin text built at run time and a process substitution
   used as the script (`bash <(curl ...)`, `bash < <(curl ...)`, `bash =(curl ...)`) cannot be
   inspected and are denied; so are `curl ... | bash /dev/stdin`, `curl ... | sh /proc/$$/fd/0`
-  and `curl ... | bash ../../dev/stdin`.
+  and `curl ... | bash ../../dev/stdin`, a script file on another descriptor (`bash /dev/fd/3`)
+  and a script file glob that may reach one of these (`bash /dev/stdi?`, `bash /dev/fd/<->`).
+  The glob check does not track quotes, so a quoted literal such as `bash '/dev/std*'` is also
+  denied; it does not resolve symlinks or the working directory (`cd /dev/fd && bash 3` and a
+  link to `/dev/stdin` pass), and a zsh range or group that starts a word (`bash <->`) is not
+  seen.
   A script run as a file (`bash script.sh`) or redirected from one (`sh < script.sh`) is not
   inspected.
 - A pipe into a shell inside a compound command (`curl ... | if true; then sh; fi`, `while`
