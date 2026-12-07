@@ -84,23 +84,42 @@ and `mcp__ccd_host__clean_up_worktrees` are denied (data loss); the other local
 `mcp__Claude_Browser__preview_*` tools are never denied; `mcp__terminal__run_in_terminal` calls
 whose `command` fails the same Bash check (or has no `command`); and commands nested deeper than
 8 levels (uninspectable). Bash commands are split by a quote-aware tokenizer that also checks
-`$(...)`, backtick bodies, `sh|bash|zsh -c` strings, `eval` and `env -S`; here-document bodies are
-skipped up to their delimiter line (with an unquoted delimiter only their `$(...)` and backtick
-bodies are checked); a shell without `-c` that reads its script from stdin (`bash <<'EOF'`,
-`sh -s <<'EOF'`, `bash -s <<<'...'`, or a pipe from `cat <<EOF`, `echo` or `printf`) has that
-text checked as a script. Shell options may start with `-` or `+`; each `o`/`O` in a short
-option cluster, `--rcfile` and `--init-file` take an argument, and any `-c`/`+c` cluster counts
-as `-c`. A shell run by `xargs` does not read the pipe. `cat` passes its here-document through
-only with no file arguments (or only `-`); `echo` and `printf` ignore their own stdin. Denied as
-uninspectable: stdin text built at run time (a `$` or a backtick in `echo`/`printf` text, a
-here-string or an unquoted here-document; a `printf` format with `%`; an `echo`/`printf` escape
-other than `\n` and `\t`; `printf` options), a stdin shell redirected from a process substitution
-(`bash < <(curl ...)`), a shell, `source` or `.` whose script file is a process substitution
-(`bash <(curl ...)`, `source <(...)`), and a pipe into a stdin shell from any other program or
-from an unknown left side (`(echo ...) | sh`). A pipe reaches the next command across a
-newline, a comment, an opening `(` or a here-document body, so `curl ... |` followed by `sh` on
-the next line, `... | (sh)` and `... | { sh; }` are checked. `<<` inside arithmetic (`((...))`,
-`$((...))`, `$[...]`) is a shift, not a here-document; and `$'...'` honours backslash escapes.
+`$(...)`, `<(...)`, zsh `=(...)` and backtick bodies, `sh|bash|zsh -c` strings, `eval` and
+`env -S`; here-document bodies are skipped up to their delimiter line (with an unquoted delimiter
+only their `$(...)` and backtick bodies are checked); a shell without `-c` that reads its script
+from stdin (`bash <<'EOF'`, `sh -s <<'EOF'`, `bash -s <<<'...'`, a script file whose last path
+component, after `//`, `/./` and `..` are resolved, is `stdin` or all zeros under a component
+`fd`, whatever comes before (`/dev/stdin`, `/dev/fd/00`, `/proc/$$/fd/0`,
+`/proc/self/task/<tid>/fd/0`, `../../dev/stdin`, `~/../dev/stdin`, a relative `stdin`), or
+`source`/`.` of such a file) and has a
+here-document or here-string on its own command, or a pipe from `cat <<EOF`, `echo` or `printf`,
+has that text checked as a script. Shell options may start with `-` or `+`; each `o`/`O` in a
+short option cluster, `--rcfile` and `--init-file` take an argument, and any `-c`/`+c` cluster
+counts as `-c`. `source` and `.` skip a leading `--`. A shell run by `xargs` does not read the pipe. `cat` passes
+its here-document through only with no file arguments (or only `-`) and a single stdin redirect;
+`echo` and `printf` ignore their own stdin. Denied as uninspectable: stdin text built at run time
+(a `$` or a backtick in `echo`/`printf` text, a here-string or an unquoted here-document; a
+`printf` format with `%`; an `echo`/`printf` escape other than `\n` and `\t`; `printf` options),
+a stdin shell with more than one stdin redirect, `0<` and `00<` included
+(`bash <<'EOF' <<< "$(curl ...)"`: bash runs the last stdin input, zsh runs both (MULTIOS); both
+are denied), a stdin shell redirected from a process substitution (`bash < <(curl ...)`),
+a shell, `source` or `.` whose script file is a process substitution (`bash <(curl ...)`,
+`bash =(curl ...)`, `source <(...)`, `source =(...)`), a `-c` script that is exactly one command
+substitution, surrounding whitespace ignored (`sh -c "$(curl ...)"`, `sh -c " $(curl ...) "`;
+`eval "$(...)"` is not denied), a command name, git subcommand or `gh` group or action that
+contains a brace expansion (`{git,push}`, `git {push,}`; so `echo {git,push} | sh` is denied,
+while `git add src/{a,b}.js` passes; a `${...}` parameter expansion such as
+`"${TOOL:-../bin/tool}"` or `${CMD,,}` is not a brace expansion), and a pipe into a stdin
+shell from any other program or from an unknown left side (`(echo ...) | sh`). A pipe reaches the
+next command across a newline, a comment or a here-document body, and every command of a `(...)`
+subshell or `{ ...; }` group it feeds, so `curl ... |` followed by `sh` on the next line,
+`... | (cd /tmp && sh)` and `... | { true; sh; }` are checked. `<<` inside arithmetic
+(`((...))`, `$((...))`, `$[...]`) is a shift, not a here-document; `$'...'` escapes are
+decoded as bash does (`\xHH`, braced `\x{H...}` by its last two hex digits (the low byte),
+`\uHHHH`, `\UHHHHHHHH`, octal `\NNN`, `\cX` and the single-character escapes; a NUL ends the
+text); a `$"..."` locale string is quoted like `"..."`; a zsh `=cmd` command word names the
+program `cmd` (`=git push` is denied); and the zsh precommand modifier `-` is skipped like
+`command` or `noglob` (`- git push` is denied).
 Main-session calls pass.
 
 Copy the hook to `~/.claude/hooks/` and register it; re-copy it after each merge that changes
@@ -159,18 +178,32 @@ If step 2 is not denied, the hook is not running; fix the registration before re
   here-document, a here-string, or `cat <<EOF`, `echo` or `printf` piped into the shell). A
   script piped in from a file, another program or an unknown left side (`cat script.sh | sh`,
   `curl ... | sh`, `(cat s.sh) | sh`), stdin text built at run time and a process substitution
-  used as the script (`bash <(curl ...)`, `bash < <(curl ...)`) cannot be inspected and are
-  denied. A script run as a file (`bash script.sh`) or redirected from one (`sh < script.sh`) is
-  not inspected.
+  used as the script (`bash <(curl ...)`, `bash < <(curl ...)`, `bash =(curl ...)`) cannot be
+  inspected and are denied; so are `curl ... | bash /dev/stdin`, `curl ... | sh /proc/$$/fd/0`
+  and `curl ... | bash ../../dev/stdin`.
+  A script run as a file (`bash script.sh`) or redirected from one (`sh < script.sh`) is not
+  inspected.
 - A pipe into a shell inside a compound command (`curl ... | if true; then sh; fi`, `while`
-  loops) is not tracked and is allowed.
+  loops) is not tracked and is allowed; `(...)` subshells and `{ ...; }` groups are tracked, but
+  a `case` pattern's `)` ends a piped `(...)` subshell early, so
+  `curl ... | (case $x in a) sh;; esac)` is allowed.
+- A pipe does not reach substitutions or re-parsed scripts inside the piped command:
+  `curl ... | echo "$(sh)"`, `curl ... | sh -c sh`, `curl ... | eval sh` and
+  `curl ... | env -S sh` are allowed.
+- A redirect onto a group or subshell is not checked for the shell inside:
+  `{ bash; } <<'EOF'` and `(bash) < <(curl ...)` are allowed.
+- A `-c` script with a command substitution next to other text (`sh -c "echo $(curl ...)"`) and
+  `eval "$(...)"` are not denied: the substituted text is not known before it runs.
+- Brace expansion is checked only in a command name, a git subcommand and a `gh` group or
+  action; a pushing argument built by one elsewhere is not resolved.
 - The quotes are gone when stdin text is checked, so a single-quoted literal `$` in a
   here-string or `echo` argument (`bash <<< 'echo $HOME'`) is also denied; use a quoted
   here-document (`bash <<'EOF'`) for such scripts.
 - Values built at run time (for example `g=git; $g push`) are not resolved; the hook is a guard
   against mistakes, not a sandbox.
 - Commands run by other programs are not seen: `find ... -exec git push`, `xargs` with
-  constructed arguments (`echo push | xargs git`) and git aliases that push.
+  constructed arguments (`echo push | xargs git`) and git aliases that push, including aliases
+  defined at run time (`git -c alias.p=push p`).
 - Browser automation (`mcp__Claude_Browser__*`, `mcp__claude-in-chrome__*`) and computer-use
   (`mcp__computer-use__*`) tools are not covered; a write made by clicking or typing in a page or
   app is not detected (only tool names that contain a write verb, such as `tabs_create`, are

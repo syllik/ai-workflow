@@ -16,19 +16,26 @@
 // start is covered by `"onFailure": "block"` in the registration.
 //
 // Bash commands are split by a small quote-aware tokenizer: separators (; && || | & newline and
-// parentheses) count only outside quotes, `$(...)`, `<(...)` and backtick bodies are checked as
-// commands of their own, and `sh|bash|zsh|dash -c '<string>'`, `eval` and `env -S` strings are
-// parsed again. Here-document bodies are skipped up to their delimiter line; with an unquoted
-// delimiter only their `$(...)` and backtick bodies are checked. A shell without `-c` that reads
-// its script from stdin (a here-document, a here-string, or a pipe from `cat <<EOF`, `echo` or
-// `printf`) has that text parsed as a script; stdin text built at run time (`$`, a backtick, a
-// printf `%` format, an escape other than `\n`/`\t`, a `< <(...)` redirect), a script file that
-// is a process substitution (`bash <(...)`, `source <(...)`) and a pipe from any other program or
-// an unknown left side (`(...) | sh`) are denied; a shell run by `xargs` does not read the pipe.
-// A pipe reaches the next command across a newline, a comment or an opening `(`. `<<` inside
-// arithmetic (`((...))`, `$((...))`, `$[...]`) is not a here-document. `$'...'` honours backslash
-// escapes. Input nested deeper than MAX_DEPTH is denied as uninspectable. It is a guard against
-// mistakes, not a sandbox: values built at run time (for example `g=git; $g push`) are not resolved.
+// parentheses) count only outside quotes, `$(...)`, `<(...)`, zsh `=(...)` and backtick bodies are
+// checked as commands of their own, and `sh|bash|zsh|dash -c '<string>'`, `eval` and `env -S`
+// strings are parsed again. Here-document bodies are skipped up to their delimiter line; with an
+// unquoted delimiter only their `$(...)` and backtick bodies are checked. A shell without `-c` that
+// reads its script from stdin (no script file, `-s`, or a script file `/dev/stdin`, `/dev/fd/0` or
+// `/proc/<pid>/fd/0` after `//`, `/./` and `..` are resolved; also `source`/`.` of those files) and
+// has a here-document or here-string on its own command, or a pipe from `cat <<EOF`, `echo` or
+// `printf`, has that text parsed as a script; stdin text built at run time (`$`, a backtick, a
+// printf `%` format, an escape other than `\n`/`\t`, a `< <(...)` redirect), more than one stdin
+// redirect, a script file that is a process substitution (`bash <(...)`, `bash =(...)`,
+// `source <(...)`), a `-c` script that is exactly one command substitution (`sh -c "$(curl ...)"`,
+// surrounding whitespace ignored) and a pipe from any other program or an unknown left side
+// (`(...) | sh`) are denied; a shell run by `xargs` does not read the pipe. A pipe reaches the next
+// command across a newline or a comment, and every command of a `(...)` subshell or `{ ...; }`
+// group it feeds. A command name, git subcommand or gh group/action with a brace expansion
+// (`{a,b}`, `{a..b}`; not `${...}`) is denied. zsh `=cmd` runs the program `cmd`. `<<` inside
+// arithmetic (`((...))`, `$((...))`, `$[...]`) is not a here-document. `$'...'` escapes are
+// decoded as bash does, and `$"..."` is quoted like `"..."`. Input nested deeper than MAX_DEPTH is
+// denied as uninspectable. It is a guard against mistakes, not a sandbox: values built at run time
+// (for example `g=git; $g push`) are not resolved.
 
 import { realpathSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -36,7 +43,8 @@ import { fileURLToPath } from 'node:url';
 const MAX_DEPTH = 8;
 const TOO_DEEP = '\u0000too-deep';
 const KEYWORDS = new Set(['if', 'then', 'else', 'elif', 'do', 'while', 'until', '!', '{', '}', 'fi', 'done', 'coproc']);
-// Wrapper programs and their options that take a separate argument.
+// Wrapper programs and their options that take a separate argument; `-` is the zsh precommand
+// modifier (`- git push` runs `git push`).
 const WRAPPERS = new Map([
   ['sudo', ['-u', '-g', '-h', '-p', '-C', '-D', '-r', '-t', '-U', '-T', '--user', '--group', '--host',
     '--prompt', '--chdir', '--role', '--type', '--other-user', '--close-from', '--command-timeout']],
@@ -49,7 +57,7 @@ const WRAPPERS = new Map([
     '--arg-file', '--replace', '--max-lines', '--eof', '--max-chars']],
   ['exec', ['-a']],
   ['time', ['-f', '-o', '--format', '--output']],
-  ['command', []], ['builtin', []], ['nohup', []], ['noglob', []], ['nocorrect', []]
+  ['command', []], ['builtin', []], ['nohup', []], ['noglob', []], ['nocorrect', []], ['-', []]
 ].map(([name, opts]) => [name, new Set(opts)]));
 const SHELLS = new Set(['bash', 'sh', 'zsh', 'dash', 'ksh']);
 // Long shell options that take a separate argument; in a short cluster each `o`/`O` takes one.
@@ -85,21 +93,77 @@ const STDIN_SOURCES = new Set(['cat', 'echo', 'printf']);
 // stdinScript result for stdin text that is built at run time (denied).
 const RUNTIME = false;
 
+// A script file name that may be the shell's own stdin, judged by its ending after `//`, `/./` and
+// `..` are resolved, whatever comes before (relative, `~`, `$HOME`, `/proc/self/task/<tid>`): the
+// last component is `stdin`, or is all zeros with the parent component `fd` (`/dev/fd/00`).
+function isStdinFile(token) {
+  const parts = [];
+  for (const part of token.split('/')) {
+    if (part === '..') parts.pop();
+    else if (part !== '' && part !== '.') parts.push(part);
+  }
+  const last = parts.at(-1);
+  return last === 'stdin' || (/^0+$/.test(last ?? '') && parts.at(-2) === 'fd');
+}
+
 const base = (token) => token.split('/').pop();
+// A command word's program name; zsh `=cmd` expands to the path of `cmd` (not `=(...)`).
+const commandName = (token) => base(token.startsWith('=') && !token.startsWith('=(') ? token.slice(1) : token);
+// A word that is a process substitution: `<(...)`, or zsh `=(...)` at the start of the word.
+const isProcSub = (token) => token.includes('<(...)') || token.startsWith('=(...)');
+// A word with a brace expansion (`{a,b}`, `{a..b}`), which bash expands at run time. `${...}`
+// parameter expansions and the `$(...)`/`<(...)`/`$[...]` placeholders are not brace expansions;
+// one linear pass with a stack of open braces.
+function hasBraceExpansion(token) {
+  const text = token.replace(/[$<>=]\(\.\.\.\)|\$\[\.\.\.\]/g, '');
+  const open = [];
+  for (let k = 0; k < text.length; k += 1) {
+    const c = text[k];
+    if (c === '{') open.push({ param: text[k - 1] === '$', sep: false });
+    else if (c === '}' && open.length) {
+      const group = open.pop();
+      if (group.sep && !group.param) return true;
+    } else if (open.length && (c === ',' || (c === '.' && text[k + 1] === '.'))) open.at(-1).sep = true;
+  }
+  return false;
+}
+
+const ANSI_C_SIMPLE = { a: '\u0007', b: '\b', e: '\u001b', E: '\u001b', f: '\f', n: '\n', r: '\r', t: '\t', v: '\v',
+  '\\': '\\', "'": "'", '"': '"', '?': '?' };
+// [pattern with the digits as group 1, radix, mask]; bash keeps only the low byte of octal and
+// `\x` values. The braced `\x{H...}` takes every hex digit and an optional closing `}`, and only
+// its last two digits (the low byte) are decoded, so a long run of digits loses no precision.
+const ANSI_C_NUMERIC = [[/^([0-7]{1,3})/, 8, 0xff], [/^x\{([0-9A-Fa-f]*)\}?/, 16, 0xff],
+  [/^x([0-9A-Fa-f]{1,2})/, 16, 0xff], [/^u([0-9A-Fa-f]{1,4})/, 16, null], [/^U([0-9A-Fa-f]{1,8})/, 16, null]];
 
 // Reads `$'...'` from `start` (just after the opening quote); returns [text, index after the closing quote].
+// Escapes are decoded as bash does: the single-character ones, octal `\NNN`, `\xHH`, `\x{H...}`,
+// `\uHHHH`, `\UHHHHHHHH` and `\cX`; an unknown escape keeps its backslash, and a NUL ends the text.
 function readAnsiC(src, start) {
   let text = '';
+  let ended = false;
   let j = start;
   while (j < src.length && src[j] !== "'") {
+    let piece = src[j];
+    let step = 1;
     if (src[j] === '\\' && j + 1 < src.length) {
-      const e = src[j + 1];
-      text += "'\"\\?".includes(e) ? e : e === 'n' ? '\n' : e === 't' ? '\t' : `\\${e}`;
-      j += 2;
-      continue;
+      const rest = src.slice(j + 1);
+      const e = rest[0];
+      const numeric = ANSI_C_NUMERIC.map(([re, radix, mask]) => [re.exec(rest), radix, mask]).find(([m]) => m);
+      if (Object.hasOwn(ANSI_C_SIMPLE, e)) { piece = ANSI_C_SIMPLE[e]; step = 2; }
+      else if (numeric) {
+        const [m, radix, mask] = numeric;
+        const digits = m[0].startsWith('x{') ? m[1].slice(-2) : m[1];
+        const value = Number.parseInt(digits || '0', radix);
+        const code = mask === null ? value : value & mask;
+        piece = code > 0x10ffff ? '�' : String.fromCodePoint(code);
+        step = 1 + m[0].length;
+      } else if (e === 'c' && rest.length > 1) { piece = String.fromCharCode(rest.charCodeAt(1) & 0x1f); step = 3; }
+      else { piece = `\\${e}`; step = 2; }
     }
-    text += src[j];
-    j += 1;
+    if (piece === '\u0000') ended = true;
+    if (!ended) text += piece;
+    j += step;
   }
   return [text, j + 1];
 }
@@ -240,16 +304,29 @@ export function parse(src, depth = 0, arith = false) {
   let pipedFrom = null;
   let pending = [];
   let parens = 0;
+  let braces = 0;
   let arithAt = null; // paren depth at which an arithmetic `((` opened
+  // `(...)` subshells and `{ ...; }` groups fed by a pipe: every command inside reads that pipe.
+  const groups = [];
+  const countStdin = () => { words.stdinCount = (words.stdinCount ?? 0) + 1; };
   const endWord = () => {
     if (inWord) {
       if (dropNext) {
         if (hereString) words.stdin = word;
-        else if (redirIn && word.includes('<(...)')) words.stdinProc = true;
+        else if (redirIn && isProcSub(word)) words.stdinProc = true;
         dropNext = false;
         hereString = false;
         redirIn = false;
-      } else words.push(word);
+      } else {
+        if (words.length === 0 && word === '{') {
+          if (pipedFrom) groups.push({ kind: '{', depth: braces, from: pipedFrom });
+          braces += 1;
+        } else if (words.length === 0 && word === '}' && braces > 0) {
+          braces -= 1;
+          if (groups.at(-1)?.kind === '{' && groups.at(-1).depth === braces) groups.pop();
+        }
+        words.push(word);
+      }
     }
     word = '';
     inWord = false;
@@ -261,8 +338,10 @@ export function parse(src, depth = 0, arith = false) {
     redirIn = false;
     const done = words.length ? words : null;
     if (done) {
-      // A pipe reaches the next command pushed, across a newline, a comment or an opening `(`.
-      if (pipedFrom) done.pipedFrom = pipedFrom;
+      // A pipe reaches the next command pushed, across a newline or a comment, and every command
+      // of a subshell or group it feeds.
+      const from = pipedFrom ?? groups.at(-1)?.from;
+      if (from) done.pipedFrom = from;
       commands.push(done);
       pipedFrom = null;
     }
@@ -296,6 +375,8 @@ export function parse(src, depth = 0, arith = false) {
       word += text;
       inWord = true;
       i = next;
+    } else if (c === '$' && src[i + 1] === '"') {
+      i += 1; // `$"..."` is a locale string: quoted like `"..."`
     } else if (c === "'") {
       const k = src.indexOf("'", i + 1);
       const end = k < 0 ? src.length : k;
@@ -313,7 +394,8 @@ export function parse(src, depth = 0, arith = false) {
         else { word += d; i += 1; }
       }
       i += 1;
-    } else if ((c === '$' || c === '<' || c === '>') && src[i + 1] === '(') {
+    } else if ((c === '$' || c === '<' || c === '>' || (c === '=' && !inWord)) && src[i + 1] === '(') {
+      // `=(...)` is zsh's temporary-file process substitution where it starts a word.
       const [body, next] = readBalanced(src, i + 2);
       nested(body, c === '$' && src[i + 2] === '(', `${c}(...)`);
       i = next;
@@ -354,22 +436,28 @@ export function parse(src, depth = 0, arith = false) {
       endCommand();
       if (c === '(') {
         if (arithAt === null && src[i + 1] === '(') arithAt = parens;
+        if (pipedFrom) groups.push({ kind: '(', depth: parens, from: pipedFrom });
         parens += 1;
       } else if (c === ')') {
         parens -= 1;
         if (arithAt !== null && parens <= arithAt) arithAt = null;
+        while (groups.at(-1)?.kind === '(' && groups.at(-1).depth >= parens) groups.pop();
       }
       i += 1;
     } else if (!arith && arithAt === null && heredocAt(src, i) && readHeredocDelim(src, i + 2)) {
       const h = readHeredocDelim(src, i + 2);
-      if (inWord && /^\d+$/.test(word)) { word = ''; inWord = false; } else endWord();
+      const fd = inWord && /^\d+$/.test(word) ? word : '';
+      if (fd) { word = ''; inWord = false; } else endWord();
+      if (fd === '' || /^0+$/.test(fd)) countStdin();
       h.owner = words;
       pending.push(h);
       i = h.next;
     } else if (c === '>' || c === '<') {
-      if (inWord && /^\d+$/.test(word)) { word = ''; inWord = false; } else endWord();
+      const fd = inWord && /^\d+$/.test(word) ? word : '';
+      if (fd) { word = ''; inWord = false; } else endWord();
       hereString = !arith && arithAt === null && src.startsWith('<<<', i);
       redirIn = c === '<' && !hereString;
+      if (c === '<' && (fd === '' || /^0+$/.test(fd))) countStdin();
       i += 1;
       while (i < src.length && '<>&|'.includes(src[i])) i += 1;
       dropNext = true;
@@ -395,20 +483,24 @@ function skipOptions(tokens, start, withArg) {
 // Strips keywords, assignments and wrappers; returns { words, scripts, stdinShell } where scripts
 // are strings that run as commands of their own (`sh -c`, `eval`, `env -S`) and stdinShell marks a
 // shell that reads its script from stdin (no `-c`, and `-s` or no script file; never one run by
-// `xargs`, whose stdin is not the pipe). procScript marks a shell, `source` or `.` whose script
-// file is a process substitution (`bash <(curl ...)`).
+// `xargs`, whose stdin is not the pipe; a script file or `source`/`.` file that isStdinFile
+// matches, such as `/dev/stdin`, `/dev/fd/0` or `../dev/stdin`, also reads stdin). procScript marks a shell, `source` or `.`
+// whose script file is a process substitution (`bash <(curl ...)`, `bash =(curl ...)`).
+// runtimeScript marks a `-c` script that is exactly one command substitution (`sh -c "$(curl ...)"`).
 function resolve(tokens) {
   const scripts = [];
   let viaXargs = false;
   let i = 0;
   while (i < tokens.length) {
     const t = tokens[i];
-    const name = base(t);
+    const name = commandName(t);
     if (KEYWORDS.has(t)) { i += 1; continue; }
     if (/^[A-Za-z_][A-Za-z0-9_]*\+?=/.test(t)) { i += 1; continue; }
     if (name === 'eval') { scripts.push(tokens.slice(i + 1).join(' ')); return { words: [], scripts }; }
-    if ((t === 'source' || t === '.') && (tokens[i + 1] ?? '').includes('<(...)')) {
-      return { words: tokens.slice(i), scripts, procScript: true };
+    if (t === 'source' || t === '.') {
+      const file = tokens[tokens[i + 1] === '--' ? i + 2 : i + 1] ?? '';
+      if (isProcSub(file)) return { words: tokens.slice(i), scripts, procScript: true };
+      if (isStdinFile(file)) return { words: tokens.slice(i), scripts, stdinShell: true };
     }
     if (SHELLS.has(name)) {
       let j = i + 1;
@@ -423,9 +515,10 @@ function resolve(tokens) {
         j += 1 + (short ? (opt.match(/[oO]/g) ?? []).length : SHELL_LONG_OPTS_WITH_ARG.has(opt) ? 1 : 0);
       }
       if (hasC && j < tokens.length) scripts.push(tokens[j]);
-      const stdinShell = !hasC && !viaXargs && (hasS || j >= tokens.length);
-      const procScript = !hasC && !hasS && (tokens[j] ?? '').includes('<(...)');
-      return { words: hasC ? [] : tokens.slice(i), scripts, stdinShell, procScript };
+      const runtimeScript = hasC && tokens[j]?.trim() === '$(...)';
+      const stdinShell = !hasC && !viaXargs && (hasS || j >= tokens.length || isStdinFile(tokens[j]));
+      const procScript = !hasC && !hasS && isProcSub(tokens[j] ?? '');
+      return { words: hasC ? [] : tokens.slice(i), scripts, stdinShell, procScript, runtimeScript };
     }
     if (WRAPPERS.has(name)) {
       const withArg = WRAPPERS.get(name);
@@ -438,7 +531,7 @@ function resolve(tokens) {
         if (name === 'env' && /^(-S|--split-string=)./.test(opt)) { scripts.push(opt.replace(/^(-S|--split-string=)/, '')); i += 1; continue; }
         i += withArg.has(opt) ? 2 : 1;
       }
-      if (name === 'env') while (i < tokens.length && tokens[i].includes('=')) i += 1;
+      if (name === 'env') while (i < tokens.length && tokens[i].includes('=') && !tokens[i].startsWith('=')) i += 1;
       if (name === 'timeout' && i < tokens.length) i += 1; // duration
       continue;
     }
@@ -459,11 +552,12 @@ function stdinScript(command) {
   const from = command.pipedFrom;
   if (!from) return null;
   const { words } = resolve(from);
-  const program = base(words[0] ?? '');
+  const program = commandName(words[0] ?? '');
   if (!STDIN_SOURCES.has(program)) return null;
   const args = words.slice(1);
   if (program === 'cat') {
-    return args.every((a) => a === '-') && typeof from.stdin === 'string' && !from.stdinProc ? stdinText(from) : null;
+    const single = typeof from.stdin === 'string' && !from.stdinProc && !(from.stdinCount > 1);
+    return args.every((a) => a === '-') && single ? stdinText(from) : null;
   }
   let text;
   if (program === 'echo') {
@@ -481,6 +575,7 @@ function stdinScript(command) {
 
 function gitReason(tokens) {
   const i = skipOptions(tokens, 1, GIT_OPTS_WITH_ARG);
+  if (hasBraceExpansion(tokens[i] ?? '')) return 'git subcommand built by brace expansion (uninspectable)';
   return tokens[i] === 'push' ? 'git push' : null;
 }
 
@@ -523,6 +618,7 @@ function ghReason(tokens) {
   const i = skipOptions(tokens, 1, GH_OPTS_WITH_ARG);
   const group = tokens[i];
   if (group === undefined || GH_READ_GROUPS.has(group)) return null;
+  if (hasBraceExpansion(group)) return 'gh command built by brace expansion (uninspectable)';
   if (group === 'api') return ghApiReason(tokens.slice(i + 1));
   // Help counts only directly after the group or the action, never as a later option's value. In
   // `gh auth`, `-h` followed by a value is `--hostname`, not help.
@@ -532,6 +628,7 @@ function ghReason(tokens) {
   const a = skipOptions(tokens, i + 1, GH_OPTS_WITH_ARG);
   const action = tokens[a];
   if (action === undefined) return null;
+  if (hasBraceExpansion(action)) return 'gh command built by brace expansion (uninspectable)';
   if (isHelp(a + 1)) return null;
   if (group === 'auth') return action === 'status' ? null : `gh auth ${action}`;
   return GH_READ_ACTIONS.has(action) || action.endsWith('-list') ? null : `gh ${group} ${action}`;
@@ -540,9 +637,11 @@ function ghReason(tokens) {
 export function bashReason(command, depth = 0) {
   for (const raw of parse(command, depth)) {
     if (raw[0] === TOO_DEEP) return `command nested deeper than ${MAX_DEPTH} levels (uninspectable)`;
-    const { words, scripts, stdinShell, procScript } = resolve(raw);
+    const { words, scripts, stdinShell, procScript, runtimeScript } = resolve(raw);
     if (procScript) return 'shell runs a script file from a process substitution (uninspectable)';
+    if (runtimeScript) return 'shell -c script is a command substitution built at run time (uninspectable)';
     if (stdinShell) {
+      if (raw.stdinCount > 1) return 'shell has more than one stdin redirect (uninspectable)';
       const script = stdinScript(raw);
       if (script === RUNTIME) return 'shell reads a script built at run time from stdin (uninspectable)';
       if (script !== null) scripts.push(script);
@@ -553,7 +652,8 @@ export function bashReason(command, depth = 0) {
       if (reason) return reason;
     }
     if (words.length === 0) continue;
-    const program = base(words[0]);
+    if (hasBraceExpansion(words[0])) return 'command name built by brace expansion (uninspectable)';
+    const program = commandName(words[0]);
     const reason = program === 'git' ? gitReason(words) : program === 'gh' ? ghReason(words) : null;
     if (reason) return reason;
   }
