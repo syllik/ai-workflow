@@ -113,9 +113,11 @@ parent that can match `fd`, judged loosely: a `[` with a closing `]` is a bracke
 that counts as any one character (the `]` is found as POSIX does: after a leading `!` or `^` and
 a leading `]`, and past complete `[:...:]`, `[=...=]` and `[.....]`; an incomplete `[:` is an
 ordinary member), a `[` without one is literal; the zsh EXTENDED_GLOB operators widen the match:
-`x#` matches any run, `^` makes the component match anything, and the word is cut at its first
-`~` that does not start it (the exclusion may span `/`); `${...}` parameter expansions are
-skipped first, and a component longer than 4096 characters matches anything: `bash /dev/stdi?`,
+`x#` matches any run, `^` makes the component match anything, and a `~` that does not start the
+word is an exclusion that may span `/`, so the glob is checked both on the whole word and on the
+word cut at that `~`; complete `${...}` parameter expansions are skipped for the glob check (an
+unterminated `${` stays), a literal descriptor path is checked on the word as written, and a
+component longer than 4096 characters matches anything: `bash /dev/stdi?`,
 `bash /dev/fd/[0]`, `bash /dev/std[[:alpha:]]n`, `bash /dev/std[[:i]n`, `bash /dev/std{in,}`,
 `bash /dev/*/0`, `bash /dev/fd/^[0-2]`, `bash /dev/stdi*~/x/y`; `bash scripts/*.sh`,
 `bash scripts/a#b.sh`, `bash ${name^}.sh` and `bash {../x}` pass), a stdin shell whose stdin
@@ -218,8 +220,9 @@ If step 2 is not denied, the hook is not running; fix the registration before re
 - A pipe does not reach substitutions or re-parsed scripts inside the piped command:
   `curl ... | echo "$(sh)"`, `curl ... | sh -c sh`, `curl ... | eval sh` and
   `curl ... | env -S sh` are allowed.
-- A redirect onto a group or subshell is not checked for the shell inside:
-  `{ bash; } <<'EOF'` and `(bash) < <(curl ...)` are allowed.
+- A redirect onto a group or subshell, or an earlier `exec` redirect, is not checked for the
+  shell inside or after it: `{ bash; } <<'EOF'`, `(bash) < <(curl ...)`, `{ bash; } <&3`,
+  `( bash ) <<<'...'` and `exec <&3; bash` are allowed.
 - A `-c` script with a command substitution next to other text (`sh -c "echo $(curl ...)"`) and
   `eval "$(...)"` are not denied: the substituted text is not known before it runs.
 - Brace expansion is checked only in a command name, a git subcommand and a `gh` group or

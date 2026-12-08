@@ -213,17 +213,21 @@ function globMatchesDigits(component) {
   return pieces === null || (pieces.length > 0 && pieces.every((p) => p === ANY || p === ONE || /^\d$/.test(p)));
 }
 
-// A word with its `${...}` parameter expansions removed, so their `#`, `^`, `,` and `~` operators
-// are not taken for glob characters; their values are not known before run time.
+// A word with its complete `${...}` parameter expansions removed, so their `#`, `^`, `,` and `~`
+// operators are not taken for glob characters; their values are not known before run time. An
+// unterminated `${` and everything after it stay in place.
 function withoutParams(word) {
   let out = '';
   for (let k = 0; k < word.length; k += 1) {
     if (word[k] !== '$' || word[k + 1] !== '{') { out += word[k]; continue; }
     let depth = 0;
-    for (k += 1; k < word.length; k += 1) {
-      if (word[k] === '{') depth += 1;
-      else if (word[k] === '}' && (depth -= 1) === 0) break;
+    let end = -1;
+    for (let m = k + 1; m < word.length; m += 1) {
+      if (word[m] === '{') depth += 1;
+      else if (word[m] === '}' && (depth -= 1) === 0) { end = m; break; }
     }
+    if (end < 0) return out + word.slice(k);
+    k = end;
   }
   return out;
 }
@@ -280,21 +284,30 @@ function scriptFileReason(token, globWord) {
   const words = brace ? braceWords(token) : [token];
   if (words === null) return 'shell script file has too many brace expansions (uninspectable)';
   for (const expanded of words) {
+    // Candidates, each judged on its own: the word as written, the word without its complete
+    // `${...}` spans, and that word cut at its first `~` that does not start it (a zsh `~`
+    // exclusion may span `/`). Each only adds denials.
     const plain = withoutParams(expanded);
-    const globbed = hasGlob(plain);
-    const tilde = plain.indexOf('~', 1); // a zsh `~` exclusion may span `/`: keep what is before it
-    const word = tilde > 0 ? plain.slice(0, tilde) : plain;
-    const parts = pathParts(word);
-    const last = parts.at(-1) ?? '';
-    const parent = parts.at(-2);
-    if (/^\d+$/.test(last) && !/^0+$/.test(last) && parent === 'fd') {
-      return 'shell reads its script from a file descriptor (uninspectable)';
+    const tilde = plain.indexOf('~', 1);
+    const candidates = [expanded, plain, ...(tilde > 0 ? [plain.slice(0, tilde)] : [])];
+    for (const word of candidates) {
+      const parts = pathParts(word);
+      if (/^\d+$/.test(parts.at(-1) ?? '') && !/^0+$/.test(parts.at(-1)) && parts.at(-2) === 'fd') {
+        return 'shell reads its script from a file descriptor (uninspectable)';
+      }
     }
     if (brace && isStdinFile(expanded)) return 'shell script file built by brace expansion may be stdin (uninspectable)';
-    if (!globbed) continue;
-    const fdParent = parent !== undefined && globMatches(parent, 'fd');
-    if (globMatches(last, 'stdin') || (fdParent && globMatchesDigits(last))) {
-      return 'shell script file glob may expand to stdin or a file descriptor (uninspectable)';
+    // Glob characters inside a complete `${...}` are its operators, not globs, so the word as
+    // written is not glob-checked; the other candidates are.
+    if (!hasGlob(plain)) continue;
+    for (const word of candidates.slice(1)) {
+      const parts = pathParts(word);
+      const last = parts.at(-1) ?? '';
+      const parent = parts.at(-2);
+      const fdParent = parent !== undefined && globMatches(parent, 'fd');
+      if (globMatches(last, 'stdin') || (fdParent && globMatchesDigits(last))) {
+        return 'shell script file glob may expand to stdin or a file descriptor (uninspectable)';
+      }
     }
   }
   return null;

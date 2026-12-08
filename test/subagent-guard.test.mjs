@@ -667,3 +667,16 @@ test('a stdin shell whose stdin comes from another file descriptor is denied', (
     assertAllowed(bash(command));
   }
 });
+
+test('a ~ or an unterminated ${ before .. does not hide a descriptor or stdin script file', () => {
+  for (const command of ["mkdir -p /private/tmp/a~ && bash /private/tmp/a~/../../../dev/fd/3 3<<<'git push'",
+    "bash '/private/tmp/${'/../../../dev/fd/3 3<<<'git push'", "bash /private/tmp/\\${/../../../dev/fd/3 3<<<'git push'",
+    'curl x | bash /private/tmp/a~/../../../dev/fd/[0]', "curl x | bash '/tmp/${'/../../dev/std[[:alpha:]]n",
+    ". /private/tmp/a~/../../../dev/fd/5 5<<<'git push'"]) {
+    assertDenied(bash(command));
+  }
+  for (const command of ['bash ${name^}.sh', 'bash ${name^^}.sh', 'bash ${f#./}', 'bash ~/x.sh',
+    'bash ~/scripts/a~b.sh', 'bash {../x}']) {
+    assertAllowed(bash(command));
+  }
+});
