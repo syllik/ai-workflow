@@ -109,11 +109,18 @@ file is a file descriptor other than stdin (last component all digits, not all z
 component `fd`: `bash /dev/fd/3 3<<<'...'`, `. /dev/fd/5`, `bash /proc/self/fd/3`), a script file
 whose glob, brace expansion or zsh range may expand to stdin or such a descriptor (after
 expanding braces, the last component can match `stdin`, or can match an all-digit name under a
-parent that can match `fd`, judged loosely: every bracket expression, POSIX classes such as
-`[[:alpha:]]` and `[!]]` included, counts as any one character, and the zsh EXTENDED_GLOB
-operators `#`, `^` and a `~` that does not start the word widen the match: `bash /dev/stdi?`,
-`bash /dev/fd/[0]`, `bash /dev/std[[:alpha:]]n`, `bash /dev/std{in,}`, `bash /dev/*/0`,
-`bash /dev/fd/^[0-2]`; `bash scripts/*.sh` and `bash scripts/a#b.sh` pass), a script file cut short by a mid-word zsh numeric
+parent that can match `fd`, judged loosely: a `[` with a closing `]` is a bracket expression
+that counts as any one character (the `]` is found as POSIX does: after a leading `!` or `^` and
+a leading `]`, and past complete `[:...:]`, `[=...=]` and `[.....]`; an incomplete `[:` is an
+ordinary member), a `[` without one is literal; the zsh EXTENDED_GLOB operators widen the match:
+`x#` matches any run, `^` makes the component match anything, and the word is cut at its first
+`~` that does not start it (the exclusion may span `/`); `${...}` parameter expansions are
+skipped first, and a component longer than 4096 characters matches anything: `bash /dev/stdi?`,
+`bash /dev/fd/[0]`, `bash /dev/std[[:alpha:]]n`, `bash /dev/std[[:i]n`, `bash /dev/std{in,}`,
+`bash /dev/*/0`, `bash /dev/fd/^[0-2]`, `bash /dev/stdi*~/x/y`; `bash scripts/*.sh`,
+`bash scripts/a#b.sh`, `bash ${name^}.sh` and `bash {../x}` pass), a stdin shell whose stdin
+is duplicated from another descriptor or redirected from a file that is or may glob to one
+(`exec 3<<<'...'; bash <&3`, `bash -s 0<&3`, `bash < /dev/fd/3`; `bash x.sh <&3` passes), a script file cut short by a mid-word zsh numeric
 range or glob group (`bash /dev/fd/<->`, `bash /dev/std(in)`, bash `@(...)`), a `-c` script that is exactly one command
 substitution, surrounding whitespace ignored (`sh -c "$(curl ...)"`, `sh -c " $(curl ...) "`;
 `eval "$(...)"` is not denied), a command name, git subcommand or `gh` group or action that
@@ -140,7 +147,9 @@ Use an absolute `node` path:
 the desktop app's hook PATH may not contain `node`, and a hook that fails to start would
 otherwise let every call through. `"onFailure": "block"` blocks the tool call when the hook
 fails to start, crashes or times out (Claude Code v2.1.295 or later; see "Block the action when
-a hook fails" in https://code.claude.com/docs/en/hooks). `timeout` is in seconds.
+a hook fails" in https://code.claude.com/docs/en/hooks). `timeout` is in seconds. An internal
+error while checking a subagent call denies that call; the same error on a main-session call
+allows it, and input that is not JSON is allowed.
 
 ```json
 {
@@ -195,7 +204,8 @@ If step 2 is not denied, the hook is not running; fix the registration before re
   The glob check does not track quotes, so a quoted literal such as `bash '/dev/std*'` is also
   denied; it does not resolve symlinks or the working directory (`cd /dev/fd && bash 3` and a
   link to `/dev/stdin` pass), and a zsh range or group that starts a word (`bash <->`) is not
-  seen. Some globs that cannot reach stdin are denied too (`bash logs/*`, `bash *`, `bash ./fd/3`).
+  seen. Some globs that cannot reach stdin are denied too (`bash logs/*`, `bash *`, `bash ./fd/3`,
+  `bash x^y.sh`, `bash ./stdin#`).
   Other ways to name a script file are not checked: `BASH_ENV` or `ENV` set to a descriptor or
   stdin (`BASH_ENV=/dev/fd/3 bash x.sh 3<<<'...'`), and bash 5.3 `source -p PATH file`, where the
   guard takes `-p` as the file.

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
-import { bashReason } from '../hooks/subagent-guard.mjs';
+import { bashReason, safeDecide } from '../hooks/subagent-guard.mjs';
 
 const hook = fileURLToPath(new URL('../hooks/subagent-guard.mjs', import.meta.url));
 const subagent = { agent_id: 'agent-123', agent_type: 'executor' };
@@ -612,4 +612,58 @@ test('script file glob and brace checks stay fast on long input', () => {
   start = performance.now();
   assert.match(bashReason(`bash ${'{'.repeat(16000)}/dev/std{in,}`), /uninspectable/);
   assert.ok(performance.now() - start < 500, 'brace groups are paired in one pass');
+});
+
+test('an unterminated [: [= or [. inside a bracket expression is an ordinary member', () => {
+  for (const command of ["echo 'echo hi' | bash /dev/std[[:i]n", "echo 'echo hi' | bash /dev/std[[=i]n",
+    "bash /dev/fd/[[:3] 3<<<'x'", "bash /dev/fd/[[.3] 3<<<'git push'"]) {
+    assertDenied(bash(command));
+  }
+  assertAllowed(bash('bash /tmp/fd/x[[:a].sh'));
+});
+
+test('a zsh ~ exclusion in a script file is cut before the path is split', () => {
+  for (const command of ['bash /dev/stdi*~/x/y', "bash /dev/fd/[3-9]~/a/b 3<<<'x'", 'bash /dev/stdin~x']) {
+    assertDenied(bash(command));
+  }
+  for (const command of ['bash ~/x.sh', 'bash ~/scripts/a~b.sh']) assertAllowed(bash(command));
+});
+
+test('parameter expansions and non-sequence braces in a script file are not globs', () => {
+  for (const command of ['bash ${name^}.sh', 'bash ${name^^}.sh', 'bash ${f#./}', 'bash ${HOME}/x.sh', 'bash {../x}']) {
+    assertAllowed(bash(command));
+  }
+  assertDenied(bash('bash /dev/fd/{1..9}'));
+});
+
+test('a very long script file glob component is denied without throwing', () => {
+  assertDenied(bash(`bash /dev/${'a'.repeat(40000)}* ; git push origin HEAD`));
+  assertDenied(bash(`bash /${'a'.repeat(32778)}*/3; git push origin HEAD`));
+  const start = performance.now();
+  assert.match(bashReason(`bash /dev/fd/${'['.repeat(8000)}3`), /uninspectable/);
+  assert.equal(bashReason(`bash /dev/fd/${'[[:'.repeat(1300)}3`), null);
+  assert.ok(performance.now() - start < 500, 'bracket scans stay linear');
+});
+
+test('an internal error denies a subagent call and allows a main-session call', () => {
+  const boom = () => { throw new Error('boom'); };
+  const input = { tool_name: 'Bash', tool_input: { command: 'ls' }, ...subagent };
+  const decision = safeDecide(input, boom);
+  assert.equal(decision?.hookSpecificOutput?.permissionDecision, 'deny');
+  assert.match(decision.hookSpecificOutput.permissionDecisionReason, /internal error/);
+  assert.equal(safeDecide({ tool_name: 'Bash', tool_input: { command: 'ls' } }, boom), null);
+  assert.equal(safeDecide(input), null);
+});
+
+test('a stdin shell whose stdin comes from another file descriptor is denied', () => {
+  for (const command of ["exec 3<<<'git push'; bash <&3", 'bash -s 0<&3', 'source /dev/stdin <&4',
+    "bash < /dev/fd/3 3<<<'git push'", 'bash -s < /dev/fd/[3]', 'bash 0<>/dev/fd/3']) {
+    assertDenied(bash(command));
+    assert.match(bashReason(command), /another file descriptor/);
+  }
+  assertAllowed(bash("exec 3<<<'git push'; bash <&3", {}));
+  for (const command of ['bash x.sh <&3', 'cat <&3', 'cat < /dev/fd/3', 'bash x.sh < /dev/fd/3', 'bash < in.sh',
+    'bash 2>&1', "bash -c 'ls' <&3", 'bash <&-']) {
+    assertAllowed(bash(command));
+  }
 });
