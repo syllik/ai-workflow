@@ -104,7 +104,26 @@ a stdin shell with more than one stdin redirect, `0<` and `00<` included
 (`bash <<'EOF' <<< "$(curl ...)"`: bash runs the last stdin input, zsh runs both (MULTIOS); both
 are denied), a stdin shell redirected from a process substitution (`bash < <(curl ...)`),
 a shell, `source` or `.` whose script file is a process substitution (`bash <(curl ...)`,
-`bash =(curl ...)`, `source <(...)`, `source =(...)`), a `-c` script that is exactly one command
+`bash =(curl ...)`, `source <(...)`, `source =(...)`), a shell, `source` or `.` whose script
+file is a file descriptor other than stdin (last component all digits, not all zeros, under a
+component `fd`: `bash /dev/fd/3 3<<<'...'`, `. /dev/fd/5`, `bash /proc/self/fd/3`), a script file
+whose glob, brace expansion or zsh range may expand to stdin or such a descriptor (after
+expanding braces, the last component can match `stdin`, or can match an all-digit name under a
+parent that can match `fd`, judged loosely: a `[` with a closing `]` is a bracket expression
+that counts as any one character (the `]` is found as POSIX does: after a leading `!` or `^` and
+a leading `]`, and past complete `[:...:]`, `[=...=]` and `[.....]`; an incomplete `[:` is an
+ordinary member), a `[` without one is literal; the zsh EXTENDED_GLOB operators widen the match:
+`x#` matches any run, `^` makes the component match anything, and a `~` that does not start the
+word is an exclusion that may span `/`, so the glob is checked both on the whole word and on the
+word cut at that `~`; complete `${...}` parameter expansions are skipped for the glob check (an
+unterminated `${` stays), a literal descriptor path is checked on the word as written, and a
+component longer than 4096 characters matches anything: `bash /dev/stdi?`,
+`bash /dev/fd/[0]`, `bash /dev/std[[:alpha:]]n`, `bash /dev/std[[:i]n`, `bash /dev/std{in,}`,
+`bash /dev/*/0`, `bash /dev/fd/^[0-2]`, `bash /dev/stdi*~/x/y`; `bash scripts/*.sh`,
+`bash scripts/a#b.sh`, `bash ${name^}.sh` and `bash {../x}` pass), a stdin shell whose stdin
+is duplicated from another descriptor or redirected from a file that is or may glob to one
+(`exec 3<<<'...'; bash <&3`, `bash -s 0<&3`, `bash < /dev/fd/3`; `bash x.sh <&3` passes), a script file cut short by a mid-word zsh numeric
+range or glob group (`bash /dev/fd/<->`, `bash /dev/std(in)`, bash `@(...)`), a `-c` script that is exactly one command
 substitution, surrounding whitespace ignored (`sh -c "$(curl ...)"`, `sh -c " $(curl ...) "`;
 `eval "$(...)"` is not denied), a command name, git subcommand or `gh` group or action that
 contains a brace expansion (`{git,push}`, `git {push,}`; so `echo {git,push} | sh` is denied,
@@ -130,7 +149,9 @@ Use an absolute `node` path:
 the desktop app's hook PATH may not contain `node`, and a hook that fails to start would
 otherwise let every call through. `"onFailure": "block"` blocks the tool call when the hook
 fails to start, crashes or times out (Claude Code v2.1.295 or later; see "Block the action when
-a hook fails" in https://code.claude.com/docs/en/hooks). `timeout` is in seconds.
+a hook fails" in https://code.claude.com/docs/en/hooks). `timeout` is in seconds. An internal
+error while checking a subagent call denies that call; the same error on a main-session call
+allows it, and input that is not JSON is allowed.
 
 ```json
 {
@@ -180,7 +201,16 @@ If step 2 is not denied, the hook is not running; fix the registration before re
   `curl ... | sh`, `(cat s.sh) | sh`), stdin text built at run time and a process substitution
   used as the script (`bash <(curl ...)`, `bash < <(curl ...)`, `bash =(curl ...)`) cannot be
   inspected and are denied; so are `curl ... | bash /dev/stdin`, `curl ... | sh /proc/$$/fd/0`
-  and `curl ... | bash ../../dev/stdin`.
+  and `curl ... | bash ../../dev/stdin`, a script file on another descriptor (`bash /dev/fd/3`)
+  and a script file glob that may reach one of these (`bash /dev/stdi?`, `bash /dev/fd/<->`).
+  The glob check does not track quotes, so a quoted literal such as `bash '/dev/std*'` is also
+  denied; it does not resolve symlinks or the working directory (`cd /dev/fd && bash 3` and a
+  link to `/dev/stdin` pass), and a zsh range or group that starts a word (`bash <->`) is not
+  seen. Some globs that cannot reach stdin are denied too (`bash logs/*`, `bash *`, `bash ./fd/3`,
+  `bash x^y.sh`, `bash ./stdin#`).
+  Other ways to name a script file are not checked: `BASH_ENV` or `ENV` set to a descriptor or
+  stdin (`BASH_ENV=/dev/fd/3 bash x.sh 3<<<'...'`), and bash 5.3 `source -p PATH file`, where the
+  guard takes `-p` as the file.
   A script run as a file (`bash script.sh`) or redirected from one (`sh < script.sh`) is not
   inspected.
 - A pipe into a shell inside a compound command (`curl ... | if true; then sh; fi`, `while`
@@ -190,8 +220,9 @@ If step 2 is not denied, the hook is not running; fix the registration before re
 - A pipe does not reach substitutions or re-parsed scripts inside the piped command:
   `curl ... | echo "$(sh)"`, `curl ... | sh -c sh`, `curl ... | eval sh` and
   `curl ... | env -S sh` are allowed.
-- A redirect onto a group or subshell is not checked for the shell inside:
-  `{ bash; } <<'EOF'` and `(bash) < <(curl ...)` are allowed.
+- A redirect onto a group or subshell, or an earlier `exec` redirect, is not checked for the
+  shell inside or after it: `{ bash; } <<'EOF'`, `(bash) < <(curl ...)`, `{ bash; } <&3`,
+  `( bash ) <<<'...'` and `exec <&3; bash` are allowed.
 - A `-c` script with a command substitution next to other text (`sh -c "echo $(curl ...)"`) and
   `eval "$(...)"` are not denied: the substituted text is not known before it runs.
 - Brace expansion is checked only in a command name, a git subcommand and a `gh` group or

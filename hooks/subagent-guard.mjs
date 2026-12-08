@@ -12,8 +12,9 @@
 // - To block, print `{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny",
 //   "permissionDecisionReason":"..."}}` and exit 0; the reason is shown to Claude.
 // - MCP tool names follow `mcp__<server>__<tool>`.
-// Unparsable input fails open (exit 0, no decision) and is logged to stderr; a hook that fails to
-// start is covered by `"onFailure": "block"` in the registration.
+// Unparsable input fails open (exit 0, no decision) and is logged to stderr; an internal error
+// while checking denies a subagent call (safeDecide) and allows a main-session one; a hook that
+// fails to start is covered by `"onFailure": "block"` in the registration.
 //
 // Bash commands are split by a small quote-aware tokenizer: separators (; && || | & newline and
 // parentheses) count only outside quotes, `$(...)`, `<(...)`, zsh `=(...)` and backtick bodies are
@@ -26,7 +27,9 @@
 // `printf`, has that text parsed as a script; stdin text built at run time (`$`, a backtick, a
 // printf `%` format, an escape other than `\n`/`\t`, a `< <(...)` redirect), more than one stdin
 // redirect, a script file that is a process substitution (`bash <(...)`, `bash =(...)`,
-// `source <(...)`), a `-c` script that is exactly one command substitution (`sh -c "$(curl ...)"`,
+// `source <(...)`), a script file that is a file descriptor other than stdin (`/dev/fd/3`), a script
+// file glob, brace expansion or zsh range that may expand to stdin or such a descriptor
+// (`/dev/std?`, `/dev/fd/<->`), a `-c` script that is exactly one command substitution (`sh -c "$(curl ...)"`,
 // surrounding whitespace ignored) and a pipe from any other program or an unknown left side
 // (`(...) | sh`) are denied; a shell run by `xargs` does not read the pipe. A pipe reaches the next
 // command across a newline or a comment, and every command of a `(...)` subshell or `{ ...; }`
@@ -97,13 +100,217 @@ const RUNTIME = false;
 // `..` are resolved, whatever comes before (relative, `~`, `$HOME`, `/proc/self/task/<tid>`): the
 // last component is `stdin`, or is all zeros with the parent component `fd` (`/dev/fd/00`).
 function isStdinFile(token) {
+  const parts = pathParts(token);
+  const last = parts.at(-1);
+  return last === 'stdin' || (/^0+$/.test(last ?? '') && parts.at(-2) === 'fd');
+}
+
+// Path components after `//`, `/./` and `..` are resolved.
+function pathParts(token) {
   const parts = [];
   for (const part of token.split('/')) {
     if (part === '..') parts.pop();
     else if (part !== '' && part !== '.') parts.push(part);
   }
-  const last = parts.at(-1);
-  return last === 'stdin' || (/^0+$/.test(last ?? '') && parts.at(-2) === 'fd');
+  return parts;
+}
+
+// A glob character in a word: `*`, `?`, `[`, and the zsh EXTENDED_GLOB operators `#`, `^` and a
+// `~` that does not start the word. Quoting is not tracked, so a quoted one counts too.
+const hasGlob = (token) => /[*?[#^]/.test(token) || /.~/.test(token);
+
+// Next-position tables for one component, so each bracketEnd step is constant time: close[k] is
+// the first `]` at or after k, cls[k] the first `[:`, `[=` or `[.` at or after k, and term[x][k]
+// the first `x]` at or after k (n when there is none).
+function bracketTables(component) {
+  const n = component.length;
+  const close = new Int32Array(n + 2).fill(n);
+  const cls = new Int32Array(n + 2).fill(n);
+  const term = { ':': new Int32Array(n + 2).fill(n), '=': new Int32Array(n + 2).fill(n), '.': new Int32Array(n + 2).fill(n) };
+  for (let k = n - 1; k >= 0; k -= 1) {
+    const c = component[k];
+    const next = component[k + 1];
+    close[k] = c === ']' ? k : close[k + 1];
+    cls[k] = c === '[' && ':=.'.includes(next ?? '') ? k : cls[k + 1];
+    for (const x of ':=.') term[x][k] = c === x && next === ']' ? k : term[x][k + 1];
+  }
+  return { close, cls, term };
+}
+
+// End of the bracket expression that opens at `start`, found as POSIX does: a leading `!` or `^`,
+// then a leading `]`, then `[:...:]`, `[=...=]` and `[.....]` are part of it; a `[:`, `[=` or `[.`
+// without its closing `:]`, `=]` or `.]` is an ordinary member. -1 when unterminated.
+function bracketEnd(component, start, tables) {
+  const n = component.length;
+  let k = start + 1;
+  if (component[k] === '!' || component[k] === '^') k += 1;
+  if (component[k] === ']') k += 1;
+  while (k < n) {
+    const close = tables.close[k];
+    const cls = tables.cls[k];
+    if (close >= n && cls >= n) return -1;
+    if (close < cls) return close;
+    const t = tables.term[component[cls + 1]][cls + 2];
+    k = t >= n ? cls + 1 : t + 2;
+  }
+  return -1;
+}
+
+// Components longer than this are taken to match any name (fail closed), which keeps the
+// bracket scan below cheap.
+const MAX_GLOB_COMPONENT = 4096;
+
+// A glob path component as a list of pieces: a literal character, ONE (any one character) or ANY
+// (any run). It over-approximates the names the component can match: every bracket expression is
+// ONE, runs of `*` collapse into one ANY, zsh `x#`/`x##` turn the piece before into ANY, a
+// non-leading `~` (exclusion) drops the rest, and `^` (negation) or a component longer than
+// MAX_GLOB_COMPONENT makes it match anything (null).
+const ONE = { one: true };
+const ANY = { any: true };
+function globPieces(component) {
+  if (component.length > MAX_GLOB_COMPONENT) return null;
+  const tables = bracketTables(component);
+  const pieces = [];
+  const add = (piece) => { if (piece !== ANY || pieces.at(-1) !== ANY) pieces.push(piece); };
+  for (let k = 0; k < component.length; k += 1) {
+    const c = component[k];
+    if (c === '^') return null;
+    if (c === '~' && k > 0) break;
+    if (c === '*') add(ANY);
+    else if (c === '?') add(ONE);
+    else if (c === '#') { pieces.pop(); add(ANY); }
+    else if (c === '[') {
+      const end = bracketEnd(component, k, tables);
+      if (end < 0) add(c);
+      else { add(ONE); k = end; }
+    } else add(c);
+  }
+  return pieces;
+}
+
+// True when a glob path component can match `name` (a short fixed name such as `stdin`): one pass
+// over the pieces with the set of name positions reached so far, no regular expression.
+function globMatches(component, name) {
+  const pieces = globPieces(component);
+  if (pieces === null) return true;
+  let reached = [0];
+  for (const piece of pieces) {
+    if (piece === ANY) {
+      const from = Math.min(...reached);
+      reached = [];
+      for (let p = from; p <= name.length; p += 1) reached.push(p);
+    } else {
+      reached = reached.filter((p) => p < name.length && (piece === ONE || name[p] === piece)).map((p) => p + 1);
+    }
+    if (reached.length === 0) return false;
+  }
+  return reached.includes(name.length);
+}
+
+// True when a glob path component can match some all-digit name.
+function globMatchesDigits(component) {
+  const pieces = globPieces(component);
+  return pieces === null || (pieces.length > 0 && pieces.every((p) => p === ANY || p === ONE || /^\d$/.test(p)));
+}
+
+// A word with its complete `${...}` parameter expansions removed, so their `#`, `^`, `,` and `~`
+// operators are not taken for glob characters; their values are not known before run time. An
+// unterminated `${` and everything after it stay in place.
+function withoutParams(word) {
+  let out = '';
+  for (let k = 0; k < word.length; k += 1) {
+    if (word[k] !== '$' || word[k + 1] !== '{') { out += word[k]; continue; }
+    let depth = 0;
+    let end = -1;
+    for (let m = k + 1; m < word.length; m += 1) {
+      if (word[m] === '{') depth += 1;
+      else if (word[m] === '}' && (depth -= 1) === 0) { end = m; break; }
+    }
+    if (end < 0) return out + word.slice(k);
+    k = end;
+  }
+  return out;
+}
+
+// The words a brace expansion (`{a,b}`; `{x..y}` counts as `*`) yields, or null past 64 words.
+function braceWords(token) {
+  const out = [];
+  const stack = [token];
+  while (stack.length) {
+    const s = stack.pop();
+    const group = firstBraceGroup(s);
+    if (!group) { out.push(s); if (out.length > 64) return null; continue; }
+    for (const alt of group.alts) stack.push(s.slice(0, group.start) + alt + s.slice(group.end + 1));
+    if (stack.length > 64) return null;
+  }
+  return out;
+}
+
+// The first brace group to close that is a brace expansion: { start, end, alts }. One pass with a
+// stack of open braces; a `${...}` parameter expansion is not one, and `{x..y}` yields `*`.
+function firstBraceGroup(s) {
+  const open = [];
+  for (let k = 0; k < s.length; k += 1) {
+    const c = s[k];
+    if (c === '{') open.push({ start: k, param: s[k - 1] === '$', commas: [], seq: false });
+    else if (c === '}' && open.length) {
+      const group = open.pop();
+      if (group.param) continue;
+      if (group.commas.length) {
+        const cuts = [group.start, ...group.commas, k];
+        return { start: group.start, end: k, alts: cuts.slice(1).map((cut, n) => s.slice(cuts[n] + 1, cut)) };
+      }
+      if (group.seq && /^(-?\d+|[A-Za-z])\.\.(-?\d+|[A-Za-z])(\.\.-?\d+)?$/.test(s.slice(group.start + 1, k))) {
+        return { start: group.start, end: k, alts: ['*'] };
+      }
+    } else if (open.length && c === ',') open.at(-1).commas.push(k);
+    else if (open.length && c === '.' && s[k + 1] === '.') open.at(-1).seq = true;
+  }
+  return null;
+}
+
+// Why a shell or `source`/`.` script file is uninspectable, or null. A script file that is a file
+// descriptor other than stdin (`/dev/fd/3`, `/proc/self/fd/3`: the last component all digits, not
+// all zeros, under `fd`) carries text the guard cannot see. A script file with a glob, a brace
+// expansion, a zsh numeric range (`<->`) or a glob group (`(...)`, `@(...)`) mid-word (`globWord`)
+// is denied when it may expand to such a file or to stdin: judged by its ending as isStdinFile
+// does, the last component can match `stdin`, or can match an all-digit name under a parent that
+// can match `fd` (`/dev/std?`, `/dev/*/0`, `/dev/fd/[3]`, `/dev/std{in,}`), with every bracket
+// expression taken as any one character and zsh EXTENDED_GLOB operators over-approximated
+// (globPieces). Globs that cannot reach one (`scripts/*.sh`) are allowed.
+function scriptFileReason(token, globWord) {
+  if (globWord) return 'shell script file uses a zsh glob range or group (uninspectable)';
+  const brace = hasBraceExpansion(token);
+  const words = brace ? braceWords(token) : [token];
+  if (words === null) return 'shell script file has too many brace expansions (uninspectable)';
+  for (const expanded of words) {
+    // Candidates, each judged on its own: the word as written, the word without its complete
+    // `${...}` spans, and that word cut at its first `~` that does not start it (a zsh `~`
+    // exclusion may span `/`). Each only adds denials.
+    const plain = withoutParams(expanded);
+    const tilde = plain.indexOf('~', 1);
+    const candidates = [expanded, plain, ...(tilde > 0 ? [plain.slice(0, tilde)] : [])];
+    for (const word of candidates) {
+      const parts = pathParts(word);
+      if (/^\d+$/.test(parts.at(-1) ?? '') && !/^0+$/.test(parts.at(-1)) && parts.at(-2) === 'fd') {
+        return 'shell reads its script from a file descriptor (uninspectable)';
+      }
+    }
+    if (brace && isStdinFile(expanded)) return 'shell script file built by brace expansion may be stdin (uninspectable)';
+    // Glob characters inside a complete `${...}` are its operators, not globs, so the word as
+    // written is not glob-checked; the other candidates are.
+    if (!hasGlob(plain)) continue;
+    for (const word of candidates.slice(1)) {
+      const parts = pathParts(word);
+      const last = parts.at(-1) ?? '';
+      const parent = parts.at(-2);
+      const fdParent = parent !== undefined && globMatches(parent, 'fd');
+      if (globMatches(last, 'stdin') || (fdParent && globMatchesDigits(last))) {
+        return 'shell script file glob may expand to stdin or a file descriptor (uninspectable)';
+      }
+    }
+  }
+  return null;
 }
 
 const base = (token) => token.split('/').pop();
@@ -288,9 +495,12 @@ function readBacktick(src, start) {
 
 // Splits a shell command line into simple commands (arrays of words, quotes removed). A command
 // array may carry `stdin` (its here-document or here-string text), `stdinLiteral` (a quoted
-// here-document delimiter), `stdinProc` (a `<` redirect from a process substitution) and
+// here-document delimiter), `stdinProc` (a `<` redirect from a process substitution), `stdinDup`
+// (stdin duplicated from another descriptor, `<&3`, or redirected from a file that is or may
+// glob to one, `< /dev/fd/3`) and
 // `pipedFrom` (the command piped into it; an empty array when the left side is unknown, such as a
-// `(...)` subshell). Input nested deeper than MAX_DEPTH yields the TOO_DEEP marker command. With
+// `(...)` subshell) and `globWords` (indexes of words cut short by a mid-word zsh range `<->` or a
+// glob group `(...)`). Input nested deeper than MAX_DEPTH yields the TOO_DEEP marker command. With
 // `arith`, the whole input is arithmetic and `<<` is never a here-document.
 export function parse(src, depth = 0, arith = false) {
   if (depth > MAX_DEPTH) return [[TOO_DEEP]];
@@ -301,6 +511,7 @@ export function parse(src, depth = 0, arith = false) {
   let dropNext = false;
   let hereString = false;
   let redirIn = false;
+  let stdinDup = false; // `<&N` / `0<&N` duplicating stdin from another descriptor
   let pipedFrom = null;
   let pending = [];
   let parens = 0;
@@ -309,14 +520,18 @@ export function parse(src, depth = 0, arith = false) {
   // `(...)` subshells and `{ ...; }` groups fed by a pipe: every command inside reads that pipe.
   const groups = [];
   const countStdin = () => { words.stdinCount = (words.stdinCount ?? 0) + 1; };
+  // The word being read continues as a zsh glob range or group the tokenizer splits off.
+  const markGlobWord = () => { (words.globWords ??= new Set()).add(words.length); };
   const endWord = () => {
     if (inWord) {
       if (dropNext) {
         if (hereString) words.stdin = word;
         else if (redirIn && isProcSub(word)) words.stdinProc = true;
+        else if (stdinDup ? !/^(0+|-)$/.test(word) : redirIn && scriptFileReason(word, false)) words.stdinDup = true;
         dropNext = false;
         hereString = false;
         redirIn = false;
+        stdinDup = false;
       } else {
         if (words.length === 0 && word === '{') {
           if (pipedFrom) groups.push({ kind: '{', depth: braces, from: pipedFrom });
@@ -336,6 +551,7 @@ export function parse(src, depth = 0, arith = false) {
     dropNext = false;
     hereString = false;
     redirIn = false;
+    stdinDup = false;
     const done = words.length ? words : null;
     if (done) {
       // A pipe reaches the next command pushed, across a newline or a comment, and every command
@@ -433,6 +649,7 @@ export function parse(src, depth = 0, arith = false) {
       pipedFrom = endCommand() ?? [];
       i += src[i + 1] === '&' ? 2 : 1;
     } else if (';&\n()'.includes(c)) {
+      if (c === '(' && inWord && !dropNext) markGlobWord(); // zsh `/dev/std(in)`, bash `@(...)`
       endCommand();
       if (c === '(') {
         if (arithAt === null && src[i + 1] === '(') arithAt = parens;
@@ -454,10 +671,13 @@ export function parse(src, depth = 0, arith = false) {
       i = h.next;
     } else if (c === '>' || c === '<') {
       const fd = inWord && /^\d+$/.test(word) ? word : '';
+      // zsh numeric range glob mid-word (`/dev/fd/<->`); still parsed as a redirect below.
+      if (c === '<' && inWord && !fd && !dropNext && /^<\d*-\d*>/.test(src.slice(i, i + 48))) markGlobWord();
       if (fd) { word = ''; inWord = false; } else endWord();
       hereString = !arith && arithAt === null && src.startsWith('<<<', i);
       redirIn = c === '<' && !hereString;
       if (c === '<' && (fd === '' || /^0+$/.test(fd))) countStdin();
+      stdinDup = c === '<' && src[i + 1] === '&' && (fd === '' || /^0+$/.test(fd));
       i += 1;
       while (i < src.length && '<>&|'.includes(src[i])) i += 1;
       dropNext = true;
@@ -487,6 +707,7 @@ function skipOptions(tokens, start, withArg) {
 // matches, such as `/dev/stdin`, `/dev/fd/0` or `../dev/stdin`, also reads stdin). procScript marks a shell, `source` or `.`
 // whose script file is a process substitution (`bash <(curl ...)`, `bash =(curl ...)`).
 // runtimeScript marks a `-c` script that is exactly one command substitution (`sh -c "$(curl ...)"`).
+// fileReason is set when a shell, `source` or `.` script file is uninspectable (scriptFileReason).
 function resolve(tokens) {
   const scripts = [];
   let viaXargs = false;
@@ -498,8 +719,11 @@ function resolve(tokens) {
     if (/^[A-Za-z_][A-Za-z0-9_]*\+?=/.test(t)) { i += 1; continue; }
     if (name === 'eval') { scripts.push(tokens.slice(i + 1).join(' ')); return { words: [], scripts }; }
     if (t === 'source' || t === '.') {
-      const file = tokens[tokens[i + 1] === '--' ? i + 2 : i + 1] ?? '';
+      const at = tokens[i + 1] === '--' ? i + 2 : i + 1;
+      const file = tokens[at] ?? '';
       if (isProcSub(file)) return { words: tokens.slice(i), scripts, procScript: true };
+      const fileReason = scriptFileReason(file, tokens.globWords?.has(at));
+      if (fileReason) return { words: tokens.slice(i), scripts, fileReason };
       if (isStdinFile(file)) return { words: tokens.slice(i), scripts, stdinShell: true };
     }
     if (SHELLS.has(name)) {
@@ -518,7 +742,8 @@ function resolve(tokens) {
       const runtimeScript = hasC && tokens[j]?.trim() === '$(...)';
       const stdinShell = !hasC && !viaXargs && (hasS || j >= tokens.length || isStdinFile(tokens[j]));
       const procScript = !hasC && !hasS && isProcSub(tokens[j] ?? '');
-      return { words: hasC ? [] : tokens.slice(i), scripts, stdinShell, procScript, runtimeScript };
+      const fileReason = !hasC && !hasS && j < tokens.length ? scriptFileReason(tokens[j], tokens.globWords?.has(j)) : null;
+      return { words: hasC ? [] : tokens.slice(i), scripts, stdinShell, procScript, runtimeScript, fileReason };
     }
     if (WRAPPERS.has(name)) {
       const withArg = WRAPPERS.get(name);
@@ -637,11 +862,13 @@ function ghReason(tokens) {
 export function bashReason(command, depth = 0) {
   for (const raw of parse(command, depth)) {
     if (raw[0] === TOO_DEEP) return `command nested deeper than ${MAX_DEPTH} levels (uninspectable)`;
-    const { words, scripts, stdinShell, procScript, runtimeScript } = resolve(raw);
+    const { words, scripts, stdinShell, procScript, runtimeScript, fileReason } = resolve(raw);
+    if (fileReason) return fileReason;
     if (procScript) return 'shell runs a script file from a process substitution (uninspectable)';
     if (runtimeScript) return 'shell -c script is a command substitution built at run time (uninspectable)';
     if (stdinShell) {
       if (raw.stdinCount > 1) return 'shell has more than one stdin redirect (uninspectable)';
+      if (raw.stdinDup) return 'shell reads its script from another file descriptor (uninspectable)';
       const script = stdinScript(raw);
       if (script === RUNTIME) return 'shell reads a script built at run time from stdin (uninspectable)';
       if (script !== null) scripts.push(script);
@@ -683,12 +910,17 @@ export function mcpReason(toolName, toolInput) {
 
 export function decide(input) {
   if (!input || typeof input !== 'object') return null;
-  if (typeof input.agent_id !== 'string' || input.agent_id === '') return null;
+  if (!isSubagent(input)) return null;
   const toolName = String(input.tool_name ?? '');
   const reason = toolName === 'Bash'
     ? bashReason(String(input.tool_input?.command ?? ''))
     : mcpReason(toolName, input.tool_input);
-  if (!reason) return null;
+  return reason ? denyDecision(input, reason) : null;
+}
+
+const isSubagent = (input) => Boolean(input) && typeof input.agent_id === 'string' && input.agent_id !== '';
+
+function denyDecision(input, reason) {
   return {
     hookSpecificOutput: {
       hookEventName: 'PreToolUse',
@@ -698,6 +930,18 @@ export function decide(input) {
         + 'writes (GitHub, sessions, terminals); report back to the parent session instead (global/core.md).'
     }
   };
+}
+
+// decide() that fails closed for a subagent: an internal error (for example input too large for
+// the parser) denies the call instead of letting it through. The main session is still allowed.
+export function safeDecide(input, inner = decide) {
+  try {
+    return inner(input);
+  } catch (error) {
+    const subagent = isSubagent(input);
+    process.stderr.write(`subagent-guard: internal error, ${subagent ? 'denying' : 'allowing'}: ${error?.message}\n`);
+    return subagent ? denyDecision(input, 'command the guard failed on with an internal error (uninspectable)') : null;
+  }
 }
 
 async function main() {
@@ -710,7 +954,7 @@ async function main() {
     process.stderr.write(`subagent-guard: unparsable hook input, allowing: ${error.message}\n`);
     return;
   }
-  const decision = decide(input);
+  const decision = safeDecide(input);
   if (decision) process.stdout.write(`${JSON.stringify(decision)}\n`);
 }
 
