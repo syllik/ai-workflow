@@ -240,6 +240,51 @@ If step 2 is not denied, the hook is not running; fix the registration before re
   app is not detected (only tool names that contain a write verb, such as `tabs_create`, are
   denied).
 
+## Agent tier guard
+
+`hooks/agent-tier-guard.mjs` enforces the subagent tier rules of `global/models.md` on every
+`Agent` call (main session and subagents):
+
+- `deep-reviewer` is denied unless the description or prompt names a high-risk subject (money,
+  payments, settle-up, ledger; auth, sign-in, OTP, permissions, secrets; security; data loss,
+  migration, backup; spec review, architecture, ADR; Russian equivalents) or carries an
+  explicit line `Deep review reason: <why>`. A plain mention of "the spec" does not qualify.
+  The denial tells the caller to use `reviewer`.
+- `general-purpose`, `claude` or a call without `subagent_type` is denied unless it passes
+  `model`, so no subagent silently inherits the session model.
+
+It is a cost rule, not a security control: it is registered without `onFailure` and allows
+the call on input that is not JSON or on an internal error, so it can never block more than
+the two rules above. Copy it to `~/.claude/hooks/` and add a second `PreToolUse` entry:
+
+```json
+{
+  "matcher": "Agent|Task",
+  "hooks": [
+    {
+      "type": "command",
+      "command": "\"/opt/homebrew/bin/node\" \"$HOME/.claude/hooks/agent-tier-guard.mjs\"",
+      "timeout": 10
+    }
+  ]
+}
+```
+
+Smoke check: `echo '{"tool_name":"Agent","tool_input":{"subagent_type":"deep-reviewer","prompt":"Review button padding"}}' | /opt/homebrew/bin/node ~/.claude/hooks/agent-tier-guard.mjs`
+prints a JSON `deny`; with `"prompt":"Review the OTP sign-in flow"` it prints nothing.
+
+## Agent definitions
+
+`agents/*.md` are the Claude Code tier agents (`executor`, `reviewer`, `deep-reviewer`,
+`routine`, `scout`, `design-critic`); copy them to `~/.claude/agents/`. Each sets `model`,
+`effort` and a `tools:` allowlist. Without an allowlist a subagent receives every tool, MCP
+server and skill listing of the parent and starts at about 75k tokens of context; with it a
+`scout` starts at about 11k. The allowlists keep only the tools each tier used in practice
+(no `Agent`, `Skill`, session, mail, chat or deployment-write tools). Account-specific
+connectors (claude.ai connector servers named by an id, such as a docs-lookup connector) are
+not in the public copy: add their `mcp__<id>__*` entries locally where a tier needs them.
+Definitions are re-read during a session; no restart is needed after copying.
+
 ## Sandbox
 
 The Claude Code sandbox trial for `executor` subagents is deferred (#97 follow-up).

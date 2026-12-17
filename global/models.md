@@ -12,7 +12,7 @@ Session defaults: a new session starts on `standard`. The orchestrator is always
 
 Effort: `medium` by default; `high` only for `deep`; `low` for `fast`; higher levels only on the owner's request.
 
-Subagent calls always set the tier explicitly; a subagent never inherits a `frontier` parent. When `fast` is insufficient, escalate to `routine`.
+Subagent calls always set the tier explicitly; a subagent never inherits a `frontier` parent. When `fast` is insufficient, escalate to `routine`. Claude Code tier agents with tool allowlists live in `agents/`; `hooks/agent-tier-guard.mjs` denies a `deep` review without a high-risk subject and an untiered subagent without a model (`global/settings-guard.md`).
 
 ## Provider mapping
 
