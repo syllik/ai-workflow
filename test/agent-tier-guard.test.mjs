@@ -1,13 +1,16 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { test } from 'node:test';
 import { decide } from '../hooks/agent-tier-guard.mjs';
 
 const hook = fileURLToPath(new URL('../hooks/agent-tier-guard.mjs', import.meta.url));
 
-function run(stdin) {
-  const result = spawnSync(process.execPath, [hook], {
+function run(stdin, script = hook) {
+  const result = spawnSync(process.execPath, [script], {
     input: typeof stdin === 'string' ? stdin : JSON.stringify(stdin), encoding: 'utf8'
   });
   assert.equal(result.status, 0, result.stderr);
@@ -75,4 +78,34 @@ test('other tools and bad input are allowed', () => {
   const bad = run('not json');
   assert.equal(bad.decision, null);
   assert.match(bad.stderr, /unparsable input, allowing/);
+});
+
+test('word parts do not qualify: author, footprint, discharge, restore button, долго', () => {
+  for (const prompt of [
+    'Review the author list.', 'Check the bundle footprint.', 'Review the discharge copy.',
+    'Restore button styling review.', 'Почему страница долго грузится?', 'Do not commit secrets.', 'Ask the secretary.'
+  ]) {
+    assert.notEqual(decide(agent({ subagent_type: 'deep-reviewer', description: 'R1', prompt })), null, prompt);
+  }
+});
+
+test('the Task tool name and model "inherit" are covered', () => {
+  assertDenied(run({ tool_name: 'Task', tool_input: { subagent_type: 'deep-reviewer', prompt: 'Review padding' } }), /reviewer/);
+  assertDenied(run(agent({ subagent_type: 'general-purpose', model: 'inherit', prompt: 'x' })), /tier agent/);
+});
+
+test('runs through a symlink and from a path with spaces', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'agent tier guard '));
+  try {
+    const spaced = join(dir, 'with space', 'agent-tier-guard.mjs');
+    mkdirSync(join(dir, 'with space'));
+    copyFileSync(hook, spaced);
+    const link = join(dir, 'link.mjs');
+    symlinkSync(hook, link);
+    const input = agent({ subagent_type: 'deep-reviewer', prompt: 'Review button padding' });
+    assertDenied(run(input, spaced), /reviewer/);
+    assertDenied(run(input, link), /reviewer/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

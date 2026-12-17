@@ -247,7 +247,8 @@ If step 2 is not denied, the hook is not running; fix the registration before re
 
 - `deep-reviewer` is denied unless the description or prompt names a high-risk subject (money,
   payments, settle-up, ledger; auth, sign-in, OTP, permissions, secrets; security; data loss,
-  migration, backup; spec review, architecture, ADR; Russian equivalents) or carries an
+  migration, backup; spec review, architecture, ADR; Russian stems for most of these), matched at
+  a word start so "author" or "долго" do not count, or carries an
   explicit line `Deep review reason: <why>`. A plain mention of "the spec" does not qualify.
   The denial tells the caller to use `reviewer`.
 - `general-purpose`, `claude` or a call without `subagent_type` is denied unless it passes
@@ -283,7 +284,7 @@ server and skill listing of the parent and starts at about 75k tokens of context
 (no `Agent`, `Skill`, session, mail, chat or deployment-write tools). Account-specific
 connectors (claude.ai connector servers named by an id, such as a docs-lookup connector) are
 not in the public copy: add their `mcp__<id>__*` entries locally where a tier needs them.
-Definitions are re-read during a session; no restart is needed after copying.
+Definitions were observed to be re-read during a running session (Claude Code desktop, 2026-12); if a new or changed agent does not show up, start a new session.
 
 ## Sandbox
 

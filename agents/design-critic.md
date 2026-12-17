@@ -11,7 +11,7 @@ The brief gives you: where the rendered boards are (a local render URL or files)
 
 Procedure:
 1. Read the project checklist file named in the brief first; it lists the defects the owner keeps finding. Every item there is a check.
-2. Open every changed board in the browser at its own frame width (phone 375, desktop 1280/1440 or as the board states). Take a screenshot of each and look at it. Zoom into text blocks, rows, buttons, icons and edges. Check dark and RU variants when the section has them. Never judge from the HTML source alone.
+2. Open every changed board in the browser at its own frame width (phone 375, desktop 1280/1440 or as the board states). Take a screenshot of each and look at it. Zoom into text blocks, rows, buttons, icons and edges. Check dark and RU variants when the section has them. Never judge from the HTML source alone. Boards must be rendered HTML (a local render URL or files); `.pen` design files are out of scope: report that they need rendering first.
 3. For each board, go through the checklist below and the project checklist.
 4. Propagation: for every fix the brief says the owner asked to apply "everywhere", open every board in the section (and others the brief names) and list each board where the fix is still missing.
 5. Spec: compare the boards with the Issue/spec text in the brief: missing states, elements, actions or data the spec requires; elements the owner removed earlier that came back.

@@ -8,31 +8,37 @@
 // fails open on bad input, so a bug here can never weaken the security hook.
 // Contract (https://code.claude.com/docs/en/hooks): stdin JSON with tool_name and tool_input; to block,
 // print a PreToolUse permissionDecision "deny" with a reason and exit 0.
-import { readFileSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 
-export const DEEP_SUBJECT = new RegExp(
-  [
-    // money
-    'money', 'payment', 'payout', 'billing', 'invoice', 'refund', 'charge', 'wallet', 'withdraw', 'deposit',
-    'currency conversion', 'settle[- ]?up', 'ledger', 'subscription', 'pricing',
-    // auth
-    'auth', 'login', 'log[- ]?in', 'sign[- ]?in', 'sign[- ]?up', 'otp', 'session cookie', 'jwt', 'oauth',
-    'password', 'credential', 'access token', 'api key', 'permission', 'rbac', 'role check',
-    // security
-    'security', 'secur', 'vulnerab', 'xss', 'csrf', 'ssrf', 'injection', 'exploit', 'secret', 'encrypt',
-    'sandbox escape', 'threat model', 'cve',
-    // data loss
-    'data[- ]loss', 'migration', 'backup', 'restore', 'delete data', 'destructive', 'irreversib',
-    // spec / architecture
-    'spec review', 'review (of )?(the |this )?spec\\b', 'spec/architecture', 'specification review', 'architecture',
-    '\\badr\\b', 'system design',
-    // Russian
-    'деньг', 'денеж', 'оплат', 'платеж', 'платёж', 'выплат', 'возврат', 'баланс', 'долг', 'авториз',
-    'аутентиф', 'логин', 'пароль', 'безопасн', 'уязвим', 'секрет', 'шифр', 'миграц', 'потер[яи] данных',
-    'бэкап', 'бекап', 'архитектур', 'ревью спек',
-  ].join('|'),
-  'i',
-);
+// Each entry must start at a word start (no letter or digit before it), so "auth" does not match
+// "author" and "долг" does not match inside another word. Entries are stems unless they end in a word boundary.
+const SUBJECTS = [
+  // money
+  'money', 'monetar', 'payments?\\b', 'payouts?', 'billing', 'invoic', 'refund', 'charges\\b', 'chargeback',
+  'wallet', 'withdraw', 'deposit', 'currency conversion', 'settle[- ]?up', 'ledger', 'subscription', 'pricing',
+  'debts?\\b', 'balances?\\b', 'transfers?\\b',
+  // auth
+  'auth\\b', 'authn', 'authz', 'authentic', 'authoriz', 'log[- ]?in\\b', 'sign[- ]?in\\b', 'sign[- ]?up\\b',
+  'otp\\b', 'sessions? (token|cookie|handling|fixation|expiry)', 'jwt', 'oauth', 'passwords?\\b', 'credentials?\\b',
+  '(access|refresh|bearer|session|csrf|api) tokens?\\b', 'api keys?\\b', 'rbac', 'roles? (check|based)', 'hmac',
+  'signature verif',
+  // security
+  'security', 'secure\\b', 'vulnerab', 'xss', 'csrf', 'ssrf', 'injection', 'exploit', 'secrets? (handling|management|storage|leak|rotation)',
+  'encrypt', 'decrypt', 'sandbox escape', 'threat model', 'cve-\\d', 'privacy', 'pii\\b',
+  // data loss
+  'data[- ]loss', 'migrations?\\b', 'backups?\\b', 'data restore', '(delete|deletion of|purge|truncate) (data|records|rows|users|accounts)',
+  'drop table', 'purge', 'irreversib', 'destructive',
+  // spec / architecture review
+  'spec review', 'review (of )?(the |this )?spec(ification)?\\b', 'spec/architecture', 'specification review',
+  'architecture review', 'architectural', 'adr\\b', 'system design',
+  // Russian
+  'деньг', 'денеж', 'оплат', 'плат[её]ж', 'выплат', 'возврат(?! к)', 'баланс', 'долг(?!о)', 'авториз', 'аутентиф',
+  'вход в (аккаунт|систему)', 'логин', 'парол', 'безопасн', 'уязвим', 'секрет(?!ар)', 'шифр', 'расшифр', 'миграц',
+  'потер[яи] данных', 'удалени[ея] данных', 'бэкап', 'бекап', 'резервн', 'архитектур', 'спецификац', 'ревью спек',
+  'персональн',
+];
+export const DEEP_SUBJECT = new RegExp(`(?<![\\p{L}\\p{N}])(?:${SUBJECTS.join('|')})`, 'iu');
 export const DEEP_REASON = /deep review reason\s*:\s*\S/i;
 const NEEDS_MODEL = new Set(['general-purpose', 'claude', '']);
 
@@ -48,7 +54,7 @@ export function decide(input) {
       'add a line "Deep review reason: <why>" to the brief.'
     );
   }
-  if (NEEDS_MODEL.has(type) && !ti.model) {
+  if (NEEDS_MODEL.has(type) && (!ti.model || ti.model === 'inherit')) {
     return (
       `subagent_type "${type || '(none)'}" would inherit the session model. Name a tier agent ` +
       '(executor, reviewer, deep-reviewer, routine, scout, design-critic) or pass `model` (ai-workflow global/models.md).'
@@ -81,4 +87,14 @@ function main() {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) main();
+function isEntryPoint() {
+  // realpath on both sides, so a symlinked install or a path with spaces still runs.
+  if (!process.argv[1]) return false;
+  try {
+    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false;
+  }
+}
+
+if (isEntryPoint()) main();
