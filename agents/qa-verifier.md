@@ -1,6 +1,6 @@
 ---
 name: qa-verifier
-description: Release QA verifier (Opus 5.5 medium). Use after qa-tester runs, on every FAIL classed as product: re-runs the tester's script and reproduces the failure independently with the run's test accounts, checks for duplicate open Issues, and returns CONFIRMED / NOT REPRODUCED per line. Read-only on GitHub; never files bugs.
+description: Release QA verifier (Opus medium). Use after qa-tester runs, on every FAIL classed as product: re-runs the tester's script and reproduces the failure independently with the run's test accounts, checks for duplicate open Issues, and returns CONFIRMED / NOT REPRODUCED per line. Read-only on GitHub; never files bugs.
 model: opus
 effort: medium
 tools: Bash, Read, Write, TaskStop, SubagentHandback

@@ -1,6 +1,6 @@
 ---
 name: reviewer
-description: Standard-tier reviewer (Opus 5.5 medium). Default for every normal code/docs/PR review and for checking an executor's diff. Use deep-reviewer instead only for architecture/spec review or money, auth, security, data-loss code.
+description: Standard-tier reviewer (Opus medium). Default for every normal code/docs/PR review and for checking an executor's diff. Use deep-reviewer instead only for architecture/spec review or money, auth, security, data-loss code.
 model: opus
 effort: medium
 tools: Bash, Read, Write, ToolSearch, WebFetch, TaskStop, SubagentHandback, mcp__Claude_Browser__*, mcp__claude-artifacts__read_file, mcp__claude-artifacts__read_comments, mcp__claude-artifacts__read_all_comments, mcp__claude-artifacts__list_files, mcp__claude-artifacts__read_artifact, mcp__claude-artifacts__get_artifact

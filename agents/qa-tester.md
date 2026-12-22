@@ -1,6 +1,6 @@
 ---
 name: qa-tester
-description: Release QA tester (Sonnet 5.5 medium). Use during release QA to check the lines of one charter (QA Issue checklist lines) on a staging/preview web app with throwaway test accounts, by writing and running small Playwright scripts. Returns a PASS/FAIL/BLOCKED table with steps and evidence paths. Never files bugs, never touches GitHub, never production.
+description: Release QA tester (Sonnet medium). Use during release QA to check the lines of one charter (QA Issue checklist lines) on a staging/preview web app with throwaway test accounts, by writing and running small Playwright scripts. Returns a PASS/FAIL/BLOCKED table with steps and evidence paths. Never files bugs, never touches GitHub, never production.
 model: sonnet
 effort: medium
 tools: Bash, Read, Write, TaskStop, SubagentHandback

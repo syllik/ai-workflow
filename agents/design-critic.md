@@ -1,6 +1,6 @@
 ---
 name: design-critic
-description: Visual design critic (Opus 5.5 medium). Use after a mockup or canvas change is drawn and linted, before it is shown to the owner for approval. Opens the rendered boards in the browser, looks at them at their real widths, and returns concrete visual defects. Read-only; never edits boards.
+description: Visual design critic (Opus medium). Use after a mockup or canvas change is drawn and linted, before it is shown to the owner for approval. Opens the rendered boards in the browser, looks at them at their real widths, and returns concrete visual defects. Read-only; never edits boards.
 model: opus
 effort: medium
 tools: Bash, Read, Write, ToolSearch, TaskStop, SubagentHandback, mcp__Claude_Browser__*, mcp__claude-artifacts__read_file, mcp__claude-artifacts__read_artifact, mcp__claude-artifacts__get_artifact
