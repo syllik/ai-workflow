@@ -156,3 +156,11 @@ projects:
     status: active
     integrationBranch: master
     contextPath: .ai/context.md
+  - id: syllik/translation-core
+    repository: syllik/translation-core
+    localPath: products/translation-core
+    group: products
+    access: managed
+    status: onboarding
+    integrationBranch: master
+    contextPath: .ai/context.md
