@@ -1,6 +1,6 @@
 ---
 name: executor
-description: Standard-tier code executor (Opus 5.5 medium). Use for implementing code, tests and docs in an assigned file list.
+description: Standard-tier code executor (Opus medium). Use for implementing code, tests and docs in an assigned file list.
 model: opus
 effort: medium
 tools: Bash, Read, Edit, Write, Monitor, TaskStop, ToolSearch, WebFetch, WebSearch, SubagentHandback, Artifact, ArtifactComments, mcp__Claude_Browser__*, mcp__claude-artifacts__*, mcp__pencil__*

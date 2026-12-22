@@ -19,6 +19,8 @@ Subagent calls always set the tier explicitly; a subagent never inherits a `fron
 
 Add a provider row when it is first used. A session whose provider has no row uses no subagents until the row is added.
 
+The table and the `agents/` definitions name the model family only, never a version: agents use the harness alias (`model: opus`), which selects the version. A harness that needs a full model ID pins it in its own local config, not here.
+
 | Provider | `frontier` | `deep` | `standard` | `routine` | `fast` |
 | --- | --- | --- | --- | --- | --- |
-| Anthropic | Fable 5.1, medium effort | Opus 5.5, high effort | Opus 5.5, medium effort | Sonnet 5.5, medium effort | Haiku 5.5, low effort |
+| Anthropic | Fable, medium effort | Opus, high effort | Opus, medium effort | Sonnet, medium effort | Haiku, low effort |
