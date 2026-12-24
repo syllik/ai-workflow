@@ -4,7 +4,7 @@ Roles reference capability tiers, not model names. A model name never grants a r
 
 - `frontier` — only on the owner's explicit request: a new product spec, a hard audit or synthesis. Never orchestrates or executes; may use read-only `fast` subagents.
 - `deep` — architecture and spec review, high-risk review (money, auth, security, data loss), debugging after a `standard` attempt failed.
-- `standard` — every orchestrator session (plan approved or not), Executor, normal review. Review is never `routine` or `fast`.
+- `standard` — every orchestrator session (plan approved or not), the lead coordinator (`high` effort), Executor, normal review. Review is never `routine` or `fast`.
 - `routine` — reports, docs and copy edits, mechanical edits from an exact spec; never an orchestrator. Tiers grant no authority: GitHub/Issues/Projects mutations stay with the roles and task authority defined in `global/core.md` and `global/publisher.md`, never with a subagent.
 - `fast` — search, reading, running tests, summarizing logs; never writes code.
 - Release QA (2026-12-21): `qa-tester` runs on `routine` (checks checklist lines with throwaway test accounts and returns a report); `qa-verifier` runs on `standard` (re-runs every product failure before a bug is filed). Neither files bugs or writes to GitHub; parallel testers get separate run files and accounts. Exception to the read-only rule for test subagents in `global/core.md`: these two may create and delete test data on staging/preview hosts with the run's own throwaway test accounts only, never repository or GitHub writes and never production; definitions in `agents/qa-tester.md` and `agents/qa-verifier.md`.
