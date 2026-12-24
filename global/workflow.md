@@ -7,6 +7,7 @@ Use `FLOW.md` for the lifecycle and `global/core.md` for shared invariants. Load
 - `global/executor.md` — implementation and validation; no publication or review authority.
 - `global/reviewer.md` — one independent current-SHA review; no branch mutation.
 - `global/auditor.md` — evidence, policy, risk, and cost audit; read-only.
+- `global/coordinator.md` — lead coordinator above the orchestrator sessions; watches, orders and relays, gives no consent for the owner.
 - `global/publisher.md` — trusted publication boundary; not an AI role grant.
 - `global/models.md` — capability tiers (`frontier`, `deep`, `standard`, `routine`, `fast`), effort, and provider mapping.
 

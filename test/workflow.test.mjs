@@ -5,7 +5,7 @@ import { describe, test } from 'node:test';
 const workflowFiles = [
   'AGENTS.md', 'AI.md', 'FLOW.md', 'global/documentation.md', 'global/core.md', 'global/workflow.md',
   'global/planner.md', 'global/architect.md', 'global/executor.md',
-  'global/reviewer.md', 'global/auditor.md', 'global/publisher.md', 'global/context.md'
+  'global/reviewer.md', 'global/auditor.md', 'global/coordinator.md', 'global/publisher.md', 'global/context.md'
 ];
 const reusableAgentFiles = [
   ...workflowFiles,
