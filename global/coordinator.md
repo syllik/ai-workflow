@@ -20,20 +20,26 @@ The lead coordinator is one main session that stands above all orchestrator sess
 ## Session
 
 - Capability: `standard` tier with `high` effort; higher only when the owner asks for it for one task (`global/models.md`).
-- It has a context limit of its own, set by the owner in the local harness configuration, and does not hand off or rotate before it; at the limit it finishes the current step, hands off and stops. If no own limit is set, the general context-budget rule applies.
-- Rotation of the coordinator itself: the owner starts its successor. It is the only session the owner restarts by hand.
+- It keeps running like every other session: automatic compaction and a journal (next section). It hands off only when the owner replaces it; the owner starts the successor.
 - Handoff: decisions of the owner in their own words, open questions, ready pull requests, and the list of sessions with their addresses. The successor gives its address to the running sessions and starts the schedule again. Only one coordinator is active at a time.
 
-## Rotation of the sessions it watches
+## Context and journal of a long session
 
-Where the harness lets a session clear its own conversation, a watched session that reaches its hard context limit keeps its address and starts over with an empty context. No successor session is created.
+A main session that runs over many tasks, the lead coordinator included, is not replaced, cleared or handed off because of its context size. The harness compacts the conversation automatically at the limit the owner sets in the local harness configuration, and the session goes on at the same address.
 
-1. **The session**, a main session and never a subagent, finishes the current step and waits for its running subagents, or stops one that cannot finish and lists it under `Running:`. It records what exists only in its chat: owner decisions and approvals go to their Issue or PR in the owner's words. It stops its watchers, background commands and schedules, because a clear stops them anyway and an unread result would be lost. Then it posts the handoff, which names its role and has four marked points, each at the start of its own line, `none` when empty: `Decisions:` (each owner decision of this chat with the link where it is recorded), `Running:` (every schedule, watcher, background command and subagent to start again), `Unpushed:` (worktrees and branches with local work) and `Next:` (the first step). A message or result that comes later goes into the handoff before the next step. It sends the coordinator one message: `ROTATE`, its role and the link to the handoff. If the message cannot be sent, it does not clear. Then it clears itself, starts nothing more and ends the turn.
-2. **The coordinator** sends that session nothing but the brief: a message that arrives first cancels the clear or takes the place of the brief. It checks that the conversation is empty, then sends the brief to the same address. The first line is `You are the <role> orchestrator.`, or the plain role for another session. The rest is the coordinator's address, the link to the handoff, and "read your project rules, then continue from its Next section". It does not open the handoff or retell it.
-3. **The coordinator** checks that the session has started to work and tells the owner in one line.
+A summary can lose what was not used lately, so each such session keeps one permanent journal, a local file outside the repositories:
 
-- The brief is not an approval. The session relies only on approvals recorded in an Issue or PR, under the rules of its project, and asks the owner for the rest.
-- Where the harness has a guard hook for the clear, it refuses while something still runs, a message is unread, the handoff is older than the last message, or one of the four points is missing, and it names what is missing. The session fixes that and repeats its `ROTATE` and the clear. Below the hard limit it goes on working. If the check itself fails, or the session cannot fix what is named, it does not clear, tells the coordinator and rotates as before (next item). The guard is part of the owner's local harness configuration; no session weakens it or works around it.
-- If the conversation is not empty after a few minutes, the coordinator asks once for the reason. A cancelled clear is repeated by the session. Any other refusal, by the harness or its safety check, is never bypassed: the coordinator does not clear the session for it. The session then rotates as before: it starts a successor where the harness allows it, or leaves the owner a card to start one.
-- Cleared sessions get their briefs one at a time, in the order of their `ROTATE` messages. The coordinator's own handoff lists the sessions that wait for a brief, and its successor briefs them first.
-- The permission for a session to clear itself is the owner's own setting in the harness. No session adds it.
+- `Owner decisions in force`: date, the owner's words, link to the record.
+- `Promised and postponed`: what, who asked, when to come back to it.
+- `Traps in force`: known pitfalls, one line each.
+- `Now`: what is in flight, running (with ids), unpushed, and who waits for whom. This part is rewritten, not appended.
+
+Rules:
+
+- A decision, a promise or a postponed item goes into the journal when it happens, not at the limit. The journal does not replace the record in the Issue or PR.
+- After every compaction the session reads its journal whole before the next step, and reads the live state of pull requests, subagents and watchers before it reports them. What is in the journal but not in the summary is still in force.
+- A line leaves the journal only when it is done or replaced, and then moves to the journal's archive. It is never dropped silently. The journal copies facts; it does not point to an older handoff for them.
+- A journal grants no approval and holds no secrets. The session relies only on approvals recorded in an Issue or PR, under the rules of its project.
+- A handoff is written only when a session closes or its work moves to another session. The successor continues the same journal.
+- Clearing a conversation is the owner's step, for a new unrelated task. No session clears itself.
+- If the compaction did not run at the limit, the session brings its journal up to date, finishes the current step and tells the coordinator, or the owner when there is none.
