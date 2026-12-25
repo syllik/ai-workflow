@@ -39,7 +39,9 @@ Rules:
 - A decision, a promise or a postponed item goes into the journal when it happens, not at the limit. The journal does not replace the record in the Issue or PR.
 - After every compaction the session reads its journal whole before the next step, and reads the live state of pull requests, subagents and watchers before it reports them. What is in the journal but not in the summary is still in force.
 - A line leaves the journal only when it is done or replaced, and then moves to the journal's archive. It is never dropped silently. The journal copies facts; it does not point to an older handoff for them.
-- A journal grants no approval and holds no secrets. The session relies only on approvals recorded in an Issue or PR, under the rules of its project.
-- A handoff is written only when a session closes or its work moves to another session. The successor continues the same journal.
+- A journal or a compaction summary grants no approval and holds no secrets. An approval the session will need after a compaction is recorded when it is given, in the owner's words, where `global/core.md` and the project require it, or else on the Issue or PR. If no such record exists after a compaction, the session asks the owner.
+- Context size is never a reason for a handoff. A handoff is written when a session closes, when its work moves to another session, or when the project's own rules ask for one. Before it closes, the session waits for or stops its subagents, watchers and schedules, and its handoff has `Decisions:`, `Running:`, `Unpushed:` and `Next:`, `none` when empty, plus what the project's template requires.
+- The successor continues the same journal. If only part of the work moves, the new session starts its own journal and the lines that move are copied.
 - Clearing a conversation is the owner's step, for a new unrelated task. No session clears itself.
-- If the compaction did not run at the limit, the session brings its journal up to date, finishes the current step and tells the coordinator, or the owner when there is none.
+- If the compaction did not run at the limit, the session brings its journal up to date, finishes the current step and tells the coordinator, or the owner when there is none; it then continues unless told otherwise. Where the harness cannot compact automatically, the owner decides whether the work moves to a new session by handoff.
+- No session changes the compaction limit or the journal hooks without the owner.
