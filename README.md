@@ -94,7 +94,7 @@ publication или merge. Отдельный Trusted Publisher публикуе�
 * `.ai/tasks/` — persisted task state for this repository.
 * `prompts/` — короткие reusable prompts.
 * `templates/` — минимальные заготовки для contexts, prompts, task state и результатов.
-* [`templates/repository/`](templates/repository/) — файлы нового repository: `.gitignore`, `.gitleaks.toml` и проверка на секреты.
+* [`templates/repository/`](templates/repository/) — файлы нового repository: `.gitignore` и `.gitleaks.toml`.
 * [`templates/guide.md`](templates/guide.md) — English scaffold for a user-facing docs hub.
 * [`AGENTS.md`](AGENTS.md) — правила для агентов, работающих непосредственно здесь; [`CLAUDE.md`](CLAUDE.md) импортирует его для Claude Code.
 
@@ -112,7 +112,7 @@ publication или merge. Отдельный Trusted Publisher публикуе�
 1. Если это новая tool/repository, до проектирования проведите актуальный research существующих аналогов, библиотек, сервисов и forkable projects. Проверьте функциональное соответствие, поддержку и license compatibility. Если подходящий проект можно законно и технически корректно форкнуть и дописать, предпочитайте fork + минимальный delta вместо greenfield implementation.
 2. До первого commit попросите человека выбрать licensing model и кратко объясните подходящие варианты: permissive (например MIT/Apache-2.0), copyleft, proprietary/rights-reserved или сознательный no-license. Private repository не отменяет этот шаг.
 3. Для greenfield repository создайте выбранный `LICENSE` или rights notice одновременно с project bootstrap/template до первого commit. Для fork/derivative сохраните upstream license, copyright, attribution и другие обязательные notices; не перелицензируйте несовместимый upstream code.
-4. До первого commit скопируйте в новый repository содержимое [`templates/repository/`](templates/repository/) (`.gitignore`, `.gitleaks.toml`, `secret-scan.yml`) и включите защиту на GitHub по [`docs/new-repository.md`](docs/new-repository.md).
+4. До первого commit скопируйте в новый repository содержимое [`templates/repository/`](templates/repository/) (`.gitignore`, `.gitleaks.toml`) и включите защиту от утечки ключей до push по [`docs/new-repository.md`](docs/new-repository.md).
 5. Добавьте или проверьте запись в `workspace.yaml`. Если repository входит в lifecycle-audit scope, добавьте/обновите его `gitLifecycle` record с deployment profile и фактическим branch state; не помечайте legacy branch canonical и не переименовывайте branch в рамках onboarding-policy change.
 6. Создайте или обновите связанный change в `syllik/syllik`: `docs/workspace.md` и `docs/repositories.md`. PR с изменением `workspace.yaml` не считается готовым к human merge, пока синхронизирующий workspace-documentation change не существует и не соответствует ему. Profile `README.md` содержит стабильную ссылку на `docs/workspace.md` и не дублирует список проектов; исключение из workspace documentation требует явного решения человека.
 7. Создайте `.ai/context.md` в target repository из [`templates/project.md`](templates/project.md) и зафиксируйте license/reuse decision.
