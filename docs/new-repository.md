@@ -58,4 +58,9 @@ With this setting git no longer runs hooks from `.git/hooks`. Check first that n
 2. A placeholder: add an `[[allowlists]]` entry with its exact value and a comment to `.gitleaks.toml`. Never allow a
    whole rule or a whole directory. A `gitleaks:allow` comment has no effect.
 
-The scan does not find a plain-text password in prose or personal data. A reviewer looks for those.
+A reviewer looks for what the scan does not see:
+
+- a plain-text password in prose, and personal data;
+- a key inside an image, a lock file or `node_modules/`: gitleaks skips these files by default;
+- a change of `.gitleaks.toml`, `.gitleaksignore` or `secret-scan.yml`: it can switch a finding off, so it is a change
+  of the protection.
