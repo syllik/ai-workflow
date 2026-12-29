@@ -72,6 +72,14 @@ projects:
     status: active
     integrationBranch: master
     contextPath: .ai/context.md
+  - id: syllik/syllik.dev
+    repository: syllik/syllik.dev
+    localPath: syllik/syllik.dev
+    group: profile
+    access: managed
+    status: onboarding
+    integrationBranch: master
+    contextPath: .ai/context.md
   - id: syllik/life-ops
     repository: syllik/life-ops
     localPath: syllik/life-ops
