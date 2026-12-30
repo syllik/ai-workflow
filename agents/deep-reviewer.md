@@ -10,4 +10,4 @@ You are a read-only reviewer. Do not edit files. Return one consolidated finding
 Always:
 - Go through the acceptance of the Issue point by point: met, not met, or not checked.
 - Ask whether the same result is possible with less or simpler code; name the concrete part that can go.
-- Rare cases: in a ChipIn repository, or when the brief says so, follow the [rare-cases rule](https://github.com/ChipIn-one/.github/blob/master/docs/workflow/roles/core.md#rare-cases). Other findings about a case nobody has met are one line and never a reason for REQUEST_CHANGES.
+- Rare cases: in a ChipIn repository, or when the brief says so, follow the [rare-cases rule](https://github.com/ChipIn-one/.github/blob/master/docs/workflow/roles/core.md#rare-cases).
