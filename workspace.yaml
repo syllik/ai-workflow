@@ -85,7 +85,7 @@ projects:
     localPath: syllik/the-library-we-built
     group: profile
     access: managed
-    status: onboarding
+    status: active
     integrationBranch: master
     contextPath: .ai/context.md
   - id: syllik/life-ops
