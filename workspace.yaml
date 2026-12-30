@@ -80,6 +80,14 @@ projects:
     status: active
     integrationBranch: master
     contextPath: .ai/context.md
+  - id: syllik/the-library-we-built
+    repository: syllik/the-library-we-built
+    localPath: syllik/the-library-we-built
+    group: profile
+    access: managed
+    status: onboarding
+    integrationBranch: master
+    contextPath: .ai/context.md
   - id: syllik/life-ops
     repository: syllik/life-ops
     localPath: syllik/life-ops
