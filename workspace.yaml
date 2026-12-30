@@ -77,7 +77,7 @@ projects:
     localPath: syllik/syllik.dev
     group: profile
     access: managed
-    status: onboarding
+    status: active
     integrationBranch: master
     contextPath: .ai/context.md
   - id: syllik/life-ops
