@@ -277,8 +277,8 @@ prints a JSON `deny`; with `"prompt":"Review the OTP sign-in flow"` it prints no
 ## Agent definitions
 
 `agents/*.md` are the Claude Code tier agents (`executor`, `reviewer`, `deep-reviewer`,
-`routine`, `scout`, `design-critic`); copy them to `~/.claude/agents/`. Each sets `model`,
-`effort` and a `tools:` allowlist. Without an allowlist a subagent receives every tool, MCP
+`routine`, `scout`, `design-critic`, `preview-tester`, `qa-tester`, `qa-verifier`); copy them to
+`~/.claude/agents/`. Each sets `model`, `effort` and a `tools:` allowlist. Without an allowlist a subagent receives every tool, MCP
 server and skill listing of the parent and starts at about 75k tokens of context; with it a
 `scout` starts at about 11k. The allowlists keep only the tools each tier used in practice
 (no `Agent`, `Skill`, session, mail, chat or deployment-write tools). Account-specific

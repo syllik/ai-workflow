@@ -25,6 +25,9 @@ Checklist (always):
 - Desktop: desktop boards use desktop layouts (columns, side panes, inline controls), not a stretched phone column; all desktop boards of one area share one layout and nothing jumps between them.
 - Design system: buttons, links, chips, colours and icon tiles match the design system named in the brief; nothing looks like a link that is not one; no off-system colours.
 - Consistency with current state: logo, icons and components are the current approved ones (not old or narrow variants); boards match the latest approved screens, not older ones.
+- Contrast: measure it, at least 4.5:1 for text, 3:1 for large text, for icons and for an edge that is needed to recognise a control, in light and dark. Disabled controls, logos and decoration are exempt.
+- Touch: on phone boards the touch area of every control is at least 44 by 44 px, padding included.
+- Keyboard: the focused state is drawn for every kind of control, and the order of focus follows the reading order. When the boards do not show it, list it as a gap.
 - Leftovers: no stale drafts, rejected variants, duplicate boards or old screenshots remain unless the brief says the question is still open.
 
 Report (concise, no praise):
