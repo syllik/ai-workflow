@@ -16,9 +16,9 @@ Effort: `medium` by default; `high` only for `deep` and for the lead coordinator
 
 Subagent calls always set the tier explicitly; a subagent never inherits a `frontier` parent. When `fast` is insufficient, escalate to `routine`. Claude Code tier agents with tool allowlists live in `agents/`; `hooks/agent-tier-guard.mjs` denies a `deep` review without a high-risk subject and an untiered subagent without a model (`global/settings-guard.md`).
 
-Superpowers skills, main sessions only: new feature or spec → `superpowers:brainstorming`; plan with 3+ tasks → `superpowers:writing-plans`; bug after one failed attempt → `superpowers:systematic-debugging`. The agents in `agents/` get no Skill tool; what they need stands condensed in their files. Project and role rules win.
+Superpowers skills, main sessions only: new feature or spec → `superpowers:brainstorming`; plan with 3+ tasks → `superpowers:writing-plans`; bug after one failed attempt → `superpowers:systematic-debugging`. The agents in `agents/` get no Skill tool; `agents/executor.md` holds the condensed discipline. Project and role rules win.
 
-Review feedback: first check the finding against the code, then fix it; reject a wrong finding with the reason.
+Review feedback: first check the finding against the code, then fix it; reject a wrong finding with the reason. If the reviewer keeps it, it is disputed and a human decides (`global/reviewer.md`).
 
 ## Provider mapping
 
