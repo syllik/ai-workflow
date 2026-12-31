@@ -302,6 +302,9 @@ window that resets within 20 minutes counts as OK.
   the same message and are denied too.
 - `SubagentStart` / `SubagentStop` keep the registry of running subagents. An entry without a stop is
   dropped after 2 hours.
+- `PostToolUse` on `TaskStop` removes the entry with the given task id, because a subagent stopped this
+  way does not fire `SubagentStop`. A subagent stopped by its name instead of its id keeps its place
+  until the 2 hours end.
 - `PostToolUse` marks the session as active. On LOW and EMPTY it tells a session, at most once per
   30 minutes, to finish the step, save and stop, if a session of better rank is active.
 
@@ -366,18 +369,24 @@ prints a JSON `deny` that asks for the usage tool; the same command again after 
 nothing on stdout.
 
 Live check of the first installation. The hook documentation does not give the shape of
-`tool_response` for MCP tools and says little about background agents, so confirm in a new session
-of the desktop app:
+`tool_response` for MCP tools and says little about background agents. Confirmed in the desktop app on 2026-12-31:
+
+- Usage data: yes, `tool_response` carries the percents.
+- Start, end and resume of a background subagent: yes, the registry follows them.
+- `TaskStop`: does not fire `SubagentStop`; the hook frees the place itself when the subagent is stopped by id.
+- A subagent whose session dies: its entry stays for 2 hours.
+
+To repeat the check after an app update, in a new session:
 
 1. Call the usage tool. `~/.cache/limits-balancer/usage.json` must hold the percents and reset times
    that the tool showed. If not, `tool_response` does not carry them and the hook stays without data.
 2. Start one foreground and one background subagent. While each runs,
    `~/.cache/limits-balancer/state.json` must have an entry with its `id`; after it ends the entry must
    be gone. Resume a finished subagent once and check the same.
-3. Cancel a running subagent. If `SubagentStop` does not fire, its entry stays and its place is free only
-   after 2 hours; report it.
+3. Stop a running subagent with `TaskStop` by its id. Its entry must be gone at once.
 
-If check 1 or 2 fails, switch the hook off and report it.
+If check 1 or 2 fails, switch the hook off and report it. If check 3 fails, report it: the place is then free
+only after 2 hours.
 
 To switch it off, remove its four entries from `~/.claude/settings.json`; `~/.cache/limits-balancer/`
 can then be deleted.
