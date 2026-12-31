@@ -291,12 +291,14 @@ Pace is the used share divided by the elapsed share of the window. The worse win
 window that resets within 20 minutes counts as OK.
 
 - `PreToolUse` on `Agent|Task` allows or denies a launch. An allowed launch reserves its place for
-  2 minutes, so several launches in one message count. On FAST, LOW and EMPTY the last free place is
-  kept for a session of better rank if one was active in the last 15 minutes. A call from inside a
+  2 minutes, so several launches in one message count. A launch that another hook or a permission
+  refuses also holds its place for these 2 minutes. On FAST, LOW and EMPTY the last free place is
+  kept for a session of better rank if one was active in the last 15 minutes and is below its own cap. A call from inside a
   subagent is always allowed.
 - When the data is older than 10 minutes or a window has reset since, the first launch is denied with
-  the request to call the usage tool. A repeat within 5 minutes is allowed even without new data, so
-  a session without that tool is not blocked. Launches within 3 seconds of the first denial belong to
+  the request to call the usage tool. A repeat within 5 minutes without new data is decided by the last
+  known level of the windows that have not reset since (use only grows until a reset); without any such
+  window it is allowed. Launches within 3 seconds of the first denial belong to
   the same message and are denied too.
 - `SubagentStart` / `SubagentStop` keep the registry of running subagents. An entry without a stop is
   dropped after 2 hours.
@@ -372,8 +374,10 @@ of the desktop app:
 2. Start one foreground and one background subagent. While each runs,
    `~/.cache/limits-balancer/state.json` must have an entry with its `id`; after it ends the entry must
    be gone. Resume a finished subagent once and check the same.
+3. Cancel a running subagent. If `SubagentStop` does not fire, its entry stays and its place is free only
+   after 2 hours; report it.
 
-If either check fails, switch the hook off and report it.
+If check 1 or 2 fails, switch the hook off and report it.
 
 To switch it off, remove its four entries from `~/.claude/settings.json`; `~/.cache/limits-balancer/`
 can then be deleted.

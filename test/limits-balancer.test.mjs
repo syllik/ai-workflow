@@ -209,6 +209,70 @@ test('stale data: asked once, then allowed; the asking repeats after 5 minutes',
   reason(launch('a'));
 });
 
+test('a repeat on stale data is decided by the last known level until the window resets', () => {
+  configure();
+  usage(...EMPTY);
+  now += 11 * MIN;
+  assert.match(reason(launch('app-session')), /get_usage/);
+  now += 10_000;
+  assert.match(reason(launch('app-session')), /level EMPTY from old data \(5-hour 96%, weekly 10%\)/);
+  reason(launch('release-session'));
+  now += 10_000;
+  allowed(launch('release-session'));
+
+  now = T0 + 2 * HOUR + MIN; // the 5-hour window has reset, the weekly one is OK
+  reason(launch('app-session'));
+  now += 10_000;
+  for (let i = 0; i < 5; i++) allowed(launch('app-session'));
+  assert.match(reason(launch('app-session')), /5 per session/);
+
+  now = T0 + 85 * HOUR; // both have reset
+  reason(launch('app-session'));
+  now += 10_000;
+  for (let i = 0; i < 6; i++) allowed(launch('app-session'));
+});
+
+test('clock set back: marks from the future are dropped, the stale refusal still comes once', () => {
+  configure();
+  usage(...LOW);
+  tool('release-session');
+  assert.notEqual(tool('app-session'), null);
+  start('app-session', 'one');
+  allowed(launch('release-session'));
+  now -= HOUR;
+  assert.match(reason(launch('app-session')), /get_usage/); // data from the future is stale
+  assert.deepEqual(state().agents, []);
+  now -= HOUR; // the refusal itself is now in the future
+  assert.match(reason(launch('app-session')), /get_usage/);
+  now += 10_000;
+  allowed(launch('app-session'));
+  usage(...LOW);
+  allowed(launch('app-session')); // the last place: release was seen in the future only
+  tool('release-session');
+  assert.notEqual(tool('app-session'), null); // the old note does not count either
+});
+
+test('an entry that a parallel launch wrote a moment later still counts', () => {
+  usage(...EMPTY);
+  now += 1_000;
+  allowed(launch('a'));
+  now -= 500;
+  reason(launch('b'));
+});
+
+test('no place is kept for a better session that has reached its cap', () => {
+  configure({ rank: { release: 1, app: 2 }, caps: { release: 1 }, defaultRank: 3 });
+  usage(...FAST);
+  tool('release-session');
+  for (let i = 0; i < 3; i++) allowed(launch('app-session'));
+  assert.match(reason(launch('app-session')), /better rank/);
+
+  rmSync(stateDir, { recursive: true });
+  usage(...FAST);
+  allowed(launch('release-session'));
+  for (let i = 0; i < 3; i++) allowed(launch('app-session'));
+});
+
 test('a window that has been reset makes the data stale', () => {
   usage(96, 10, 5 * MIN);
   now += 6 * MIN;

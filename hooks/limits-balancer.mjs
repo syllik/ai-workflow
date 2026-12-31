@@ -27,6 +27,7 @@ const ASK_AGAIN = 5 * MIN;
 const SAME_MESSAGE = 3_000; // launches this close to the first refusal belong to the same message
 const NOTE_EVERY = 30 * MIN;
 const RETRY = 15 * MIN;
+const SKEW = 5_000; // a parallel hook may have written a little later than our `now`; anything beyond is a clock set back
 const LENGTH = { fiveHour: 5 * HOUR, weekly: 168 * HOUR };
 const LEVELS = ['OK', 'FAST', 'LOW', 'EMPTY'];
 const PLACES = { OK: 5, FAST: 4, LOW: 2, EMPTY: 1 }; // OK: per session; the others: over all sessions
@@ -80,8 +81,9 @@ export function findWindows(value, depth = 0) {
   return null;
 }
 
+const isRecent = (at, now, limit) => at <= now + SKEW && now - at < limit;
 const isStale = (usage, now) =>
-  !usage || now - usage.at > FRESH || Object.values(usage.windows).some((x) => x.resetsAt && x.resetsAt <= now);
+  !usage || !isRecent(usage.at, now, FRESH + 1) || Object.values(usage.windows).some((x) => x.resetsAt && x.resetsAt <= now);
 
 function localTime(ms) {
   const d = new Date(ms);
@@ -93,15 +95,19 @@ const wakeUp = 'if you end your turn now, first set a one-shot CronCreate for th
 
 /** Decides one launch. agents: live entries; asked: time of the last "refresh the data" refusal; active: session ids. */
 export function decide({ session, now, usage, agents, asked, active, who }) {
-  const own = agents.filter((x) => x.session === session).length;
+  const held = (id) => agents.filter((x) => x.session === id).length;
+  const own = held(session);
   const stale = isStale(usage, now);
-  const { level, resetsAt } = stale ? { level: 'unknown' } : assess(usage.windows, now);
+  // Use only grows until a window resets, so old data still gives a lower bound for the windows that have not.
+  const windows = Object.fromEntries(Object.entries(usage?.windows ?? {}).filter(([, x]) => !stale || x.resetsAt > now));
+  const known = Object.keys(windows).length > 0;
+  const { level, resetsAt } = known ? assess(windows, now) : { level: 'unknown' };
   const refuse = (why, retryAt) => {
-    const held = {};
-    for (const x of agents) held[who.name(x.session)] = (held[who.name(x.session)] ?? 0) + 1;
-    const holders = Object.entries(held).map(([name, n]) => `${name} ${n}`).join(', ') || 'nobody';
+    const counts = {};
+    for (const x of agents) counts[who.name(x.session)] = (counts[who.name(x.session)] ?? 0) + 1;
+    const holders = Object.entries(counts).map(([name, n]) => `${name} ${n}`).join(', ') || 'nobody';
     return {
-      deny: `Subagent limit, level ${level}${stale ? '' : ` (${percents(usage.windows)})`}: ${why}. Places held: ${holders}. ` +
+      deny: `Subagent limit, level ${level}${known ? `${stale ? ' from old data' : ''} (${percents(windows)})` : ''}: ${why}. Places held: ${holders}. ` +
         `Try again when a place is free, or at ${localTime(retryAt)} local time; ${wakeUp}.`,
     };
   };
@@ -109,21 +115,21 @@ export function decide({ session, now, usage, agents, asked, active, who }) {
 
   const cap = who.cap(session);
   if (own >= cap) return refuse(`this session has a cap of ${cap}`, soon);
-  if (stale) {
-    if (asked && now - asked >= SAME_MESSAGE) return { unknown: true };
+  if (stale && !(asked && now - asked >= SAME_MESSAGE)) {
     return {
       ask: !asked,
       deny: `Plan limits data is missing or old: call ${USAGE_TOOL} (load it with ToolSearch if needed), then repeat this launch. ` +
         'If this session does not have the tool, repeat the launch.',
     };
   }
+  if (!known) return { unknown: true };
   const places = PLACES[level];
   if (level === 'OK') return own >= places ? refuse(`${places} per session`, soon) : {};
   const rank = who.rank(session);
   if (level === 'EMPTY' && rank > 1) return refuse('the only place is for a session of rank 1', resetsAt || soon);
   const free = places - agents.length;
   if (free <= 0) return refuse(`${places} over all sessions`, soon);
-  if (free === 1 && active.some((id) => who.rank(id) < rank)) {
+  if (free === 1 && active.some((id) => who.rank(id) < rank && held(id) < who.cap(id))) {
     return refuse(`${places} over all sessions, the last one is kept for an active session of better rank`, soon);
   }
   return {};
@@ -162,7 +168,7 @@ function withLock(stateDir, action) {
       if (e.code !== 'EEXIST') throw e;
     }
     try {
-      if (Date.now() - statSync(lock).mtimeMs > 5_000) unlinkSync(lock); // its owner died
+      if (Math.abs(Date.now() - statSync(lock).mtimeMs) > 5_000) unlinkSync(lock); // its owner died
     } catch { /* released in the meantime */ }
     if (Date.now() > deadline) throw new Error('lock is busy');
     Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 10);
@@ -180,8 +186,8 @@ function updateState(stateDir, now, warn, change) {
     const path = join(stateDir, 'state.json');
     const saved = readJson(path, warn);
     const state = {
-      agents: (Array.isArray(saved?.agents) ? saved.agents : []).filter((x) => x && now - x.at < (x.id ? RUNNING : RESERVED)),
-      asks: Object.fromEntries(Object.entries(saved?.asks ?? {}).filter(([, at]) => now - at < ASK_AGAIN)),
+      agents: (Array.isArray(saved?.agents) ? saved.agents : []).filter((x) => x && isRecent(x.at, now, x.id ? RUNNING : RESERVED)),
+      asks: Object.fromEntries(Object.entries(saved?.asks ?? {}).filter(([, at]) => isRecent(at, now, ASK_AGAIN))),
     };
     const result = change(state);
     writeJson(path, state);
@@ -207,7 +213,7 @@ function activeSessions(stateDir, now) {
   return readdirSync(join(stateDir, 'sessions')).filter((id) => {
     const age = now - statSync(sessionFile(stateDir, id)).mtimeMs;
     if (age > 24 * HOUR) unlinkSync(sessionFile(stateDir, id));
-    return age <= ACTIVE;
+    return age >= -SKEW && age <= ACTIVE;
   });
 }
 
@@ -290,7 +296,7 @@ function postToolUse(input, { now, stateDir, configPath, warn }) {
   const { level, resetsAt } = assess(windows, now);
   if (level !== 'LOW' && level !== 'EMPTY') return null;
   const path = sessionFile(stateDir, session);
-  const noted = () => now - Number(readFileSync(path, 'utf8')) <= NOTE_EVERY;
+  const noted = () => isRecent(Number(readFileSync(path, 'utf8')), now, NOTE_EVERY + 1);
   if (noted()) return null;
   const who = loadRoles(configPath, warn);
   const rank = who.rank(session);
