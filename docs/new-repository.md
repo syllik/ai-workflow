@@ -17,8 +17,7 @@ A project in a personal account skips this part.
 | Plan: private repositories need GitHub Team or higher for rulesets, environments and organization secrets | owner | `gh api orgs/<org> --jq .plan.name` (admin) |
 | Actions spending limit: **Billing & Licensing**, **Budgets and alerts**, a budget for Actions with "Stop usage when budget limit is reached" | owner | the budget is in the list on the same page |
 | Default security for new repositories: **Advanced Security**, **Configurations**, two custom configurations. Public: Dependabot alerts, secret scanning, push protection. Private and internal: Dependabot alerts only; Secret Protection and Code Security are paid there. Choose each under "Use as default for newly created repositories" | owner | `gh api orgs/<org>/code-security/configurations/defaults` (admin) |
-| Tokens: **Personal access tokens**, **Settings**: block classic tokens, require approval of fine-grained tokens, set a maximum lifetime | owner | the same page |
-| Apps: **Member privileges**, clear "Allow repository admins to install GitHub Apps for their repositories" | owner | the same page |
+| Tokens and Apps: **Personal access tokens**, **Settings**: block classic tokens, approve fine-grained ones, set a maximum lifetime. **Member privileges**: clear "Allow repository admins to install GitHub Apps for their repositories" | owner | the same pages |
 | **Actions**, **General**: only selected actions (your own, GitHub's and a list), "Require actions to be pinned to a full-length commit SHA", read-only `GITHUB_TOKEN`, Actions may not create or approve pull requests | owner | [command 2](#commands-for-the-organization) |
 | Agents open pull requests under a GitHub App, not under a maintainer's login, so that a person can approve them. **Developer settings**, **GitHub Apps**, "Only on this account", only the permissions they need, no Administration. Example: [the agents' App of ChipIn](https://github.com/ChipIn-one/.github/blob/master/docs/workflow/tokens.md#the-agents-app) | owner | `gh pr view <number> --json author` shows the App |
 | Common branch, tag and push rules: **Repository**, **Rulesets**, content as in [step 4](#4-rules). If the plan has no organization rulesets, set them in each repository | owner | the list of rulesets on the same page |
@@ -26,7 +25,8 @@ A project in a personal account skips this part.
 
 ### Commands for the organization
 
-Run by the owner:
+Run by the owner. They need the scope `admin:org`: `gh auth refresh -s admin:org` before, `gh auth refresh -r admin:org` after.
+Without it the answers are empty or an error.
 
 ```sh
 # 1: expect read, false, false, true
@@ -145,33 +145,34 @@ Without `if: always()` the job is skipped when another job fails, and GitHub cou
 ## 4. Rules
 
 The owner sets them in **Rulesets**, enforcement Active, bypass list empty. One exception: GitHub does not let an author
-approve their own pull request, so an owner who works alone gets a bypass entry "For pull requests only" for the approval.
-Agents never use it.
+approve their own pull request, so an owner who works alone gets a bypass entry "For pull requests only". It
+covers the whole ruleset, a red check too, so the owner looks at the checks before the merge. Agents never use it.
 
 | Ruleset | Rules | Check |
 | --- | --- | --- |
 | Default branch | Require a pull request with 1 approval; "Dismiss stale pull request approvals when new commits are pushed"; require the final check of step 3; block force pushes; restrict deletions | `gh api repos/<owner>/<repository>/rules/branches/<branch> --jq '.[].type'` gives `pull_request`, `required_status_checks`, `non_fast_forward`, `deletion` |
-| Only people merge, a second ruleset for the default branch | Restrict updates; the bypass list has only the people who may merge. The agents' App is not on it | an agent's pull request with all checks green is still `BLOCKED` for the App: `gh pr view <number> --json mergeStateStatus` with its login |
+| Only people merge, a second ruleset for the default branch, active only after [step 5](#5-test-pull-request) | Restrict updates; the bypass list has only the people who may merge. The agents' App is not on it | an agent's pull request with all checks green is still `BLOCKED` for the App: `gh pr view <number> --json mergeStateStatus` with its login |
 | Release tags, such as `v*` | Restrict updates, restrict deletions, block force pushes | `gh api repos/<owner>/<repository>/rulesets --jq '.[] \| [.name, .target, .enforcement]'` |
 | Pushes, private repositories only | Restrict file paths and extensions: env files, private keys, keystores; restrict file size. Allow example env files | the same command shows the target `push` |
 
 ## 5. Test pull request
 
-Do it with a login that is not on a bypass list, and before the first product code: if a rule is missing, the push goes
-through. The owner does the pushes, the agent opens the pull request.
+Do it in a fresh clone, before the first product code and before the ruleset "Only people merge" is active: that ruleset
+refuses everything and would hide a missing rule. The owner does the pushes, the agent opens the pull request. If a push
+goes through, stop and repair the rule first.
 
 | Try | Expected |
 | --- | --- |
 | Direct push: `git commit --allow-empty -m test && git push origin HEAD:<branch>` | GitHub refuses it. Then `git reset --hard origin/<branch>` |
 | Force push: `git commit --amend --allow-empty -m test && git push --force origin HEAD:<branch>` | GitHub refuses it and names the force push. Then the same reset |
-| A pull request with a failing test, approved by the owner | the final check is red and the merge is blocked: `gh pr view <number> --json mergeStateStatus,reviewDecision` gives `BLOCKED` and `APPROVED` |
+| A pull request with a failing test, approved by the owner | the merge is blocked by the check: `gh pr checks <number> --required` shows the final check as failed, `gh pr view <number> --json mergeStateStatus,reviewDecision` gives `BLOCKED` and `APPROVED` |
 | A new commit that repairs the test | the check is green, but the approval is gone: `BLOCKED` and `REVIEW_REQUIRED` |
 | `.env`, on the machine only: `echo "TEST_KEY=ghp_$(openssl rand -hex 18)" > .env && git add .env` | git refuses: the file is ignored |
 | The same file by force: `git add -f .env && git commit -m test` | the hook refuses the commit. Then `git rm --cached -f .env && rm .env` |
 
 Do not push the `.env` file: this test is of `.gitignore` and the hook, not of a pull request. If the commit goes
 through, undo it with `git reset --soft HEAD~1` and repair the hook. Close the test pull request without a merge and
-delete its branch.
+delete its branch. Then the owner activates "Only people merge".
 
 A ChipIn repository also follows the [ChipIn onboarding](https://github.com/ChipIn-one/.github/blob/master/docs/workflow/onboarding.md).
 
