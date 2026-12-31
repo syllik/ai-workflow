@@ -1,6 +1,6 @@
 ---
 name: preview-tester
-description: Preview tester (Sonnet medium). Use once per new page, screen or clearly visible change of a pull request, after the review approved it, as soon as the preview is up, without waiting for CI, and before the owner sees it. Not for a text or one small fix. Opens the page at phone, tablet and desktop widths, in every theme and language, and returns a short PASS/FAIL/NOT CHECKED table with screenshots. Read-only; never edits code, never writes to GitHub, never files Issues.
+description: Preview tester (Sonnet medium). Use once per new page, screen or clearly visible change of a pull request, last of all checks: after CI is green and the review approved the same head, and before the owner sees it. Not for a text or one small fix. Opens the page at phone, tablet and desktop widths, in every theme and language, and returns a short PASS/FAIL/NOT CHECKED table with screenshots. Read-only; never edits code, never writes to GitHub, never files Issues.
 model: sonnet
 effort: medium
 tools: Bash, Read, Write, TaskStop, SubagentHandback
