@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Claude Code hook: limits how many subagents run at once by the plan limits that are left.
 // Install: global/settings-guard.md#limits-balancer. One file for four events:
-// - PostToolUse: stores the answer of the usage tool; on other tools marks the session as active and,
+// - PostToolUse: stores the answer of the usage tool; frees the place of a subagent stopped by TaskStop; on other tools marks the session as active and,
 //   when limits are short, tells a session of worse rank to wind down. Runs after every tool call: keep it cheap.
 // - SubagentStart / SubagentStop: registry of running subagents over all sessions.
 // - PreToolUse on Agent|Task: allows or denies the launch.
@@ -287,6 +287,11 @@ function postToolUse(input, { now, stateDir, configPath, warn }) {
     if (windows) writeJson(join(stateDir, 'usage.json'), { at: now, windows });
     else warn('usage answer not understood');
     return null;
+  }
+  if (input.tool_name === 'TaskStop') {
+    // A subagent stopped this way fires no SubagentStop. The id may also be a shell or an agent name: no match, no change.
+    const id = input.tool_input?.task_id ?? input.tool_input?.shell_id; // shell_id: deprecated alias
+    if (id) updateState(stateDir, now, warn, (state) => { state.agents = state.agents.filter((x) => x.id !== id); });
   }
   if (input.agent_id) return null;
   const usage = readUsage(stateDir, warn);

@@ -179,6 +179,24 @@ test('SubagentStart replaces the reservation, SubagentStop frees the place', () 
   assert.equal(state().agents.length, 2);
 });
 
+test('TaskStop by id frees the place, an unknown id changes nothing', () => {
+  const stopTask = (tool_input, extra) => tool('a', { tool_name: 'TaskStop', tool_input, ...extra });
+  usage(...LOW);
+  start('a', 'a1');
+  start('b', 'b1');
+  reason(launch('a'));
+  const before = state().agents;
+  for (const input of [{ task_id: 'shell-1' }, { shell_id: 'shell-1' }, {}, undefined]) stopTask(input);
+  assert.deepEqual(state().agents, before);
+  stopTask({ task_id: 'a1' });
+  assert.deepEqual(state().agents.map((x) => x.id), ['b1']);
+  allowed(launch('a'));
+  stopTask({ shell_id: 'b1' }, { agent_id: 'parent' });
+  assert.deepEqual(state().agents.map((x) => x.id), [undefined]); // the reservation stays
+  stopTask({});
+  assert.equal(state().agents.length, 1);
+});
+
 test('a reservation expires after 2 minutes, a running entry after 2 hours', () => {
   usage(...EMPTY);
   allowed(launch('a'));
