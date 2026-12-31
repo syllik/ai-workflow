@@ -151,7 +151,7 @@ covers the whole ruleset, a red check too, so the owner looks at the checks befo
 | Ruleset | Rules | Check |
 | --- | --- | --- |
 | Default branch | Require a pull request with 1 approval; "Dismiss stale pull request approvals when new commits are pushed"; require the final check of step 3; block force pushes; restrict deletions | `gh api repos/<owner>/<repository>/rules/branches/<branch> --jq '.[].type'` gives `pull_request`, `required_status_checks`, `non_fast_forward`, `deletion` |
-| Only people merge, a second ruleset for the default branch, active only after [step 5](#5-test-pull-request) | Restrict updates; the bypass list has only the people who may merge. The agents' App is not on it | an agent's pull request with all checks green is still `BLOCKED` for the App: `gh pr view <number> --json mergeStateStatus` with its login |
+| Only people merge, a second ruleset for the default branch, set in each repository and not for the organization, active only after [step 5](#5-test-pull-request) | Restrict updates; the bypass list has only the people who may merge. The agents' App is not on it | an agent's pull request with all checks green is still `BLOCKED` for the App: `gh pr view <number> --json mergeStateStatus` with its login |
 | Release tags, such as `v*` | Restrict updates, restrict deletions, block force pushes | `gh api repos/<owner>/<repository>/rulesets --jq '.[] \| [.name, .target, .enforcement]'` |
 | Pushes, private repositories only | Restrict file paths and extensions: env files, private keys, keystores; restrict file size. Allow example env files | the same command shows the target `push` |
 
