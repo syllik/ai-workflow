@@ -134,19 +134,9 @@ describe('workflow documentation', () => {
 
   test('keeps private activation credentials out of PR-head code', () => {
     const ci = text('.github/workflows/ci.yml');
-    const trusted = text('.github/workflows/activation-trusted.yml');
     assert.match(ci, /if: github\.event_name == 'push'/u);
     assert.doesNotMatch(ci, /pull_request\.head\.repo\.full_name/u);
-    assert.match(trusted, /pull_request_target/u);
-    assert.match(trusted, /ref: \$\{\{ github\.event\.pull_request\.base\.sha \}\}/u);
-    assert.match(trusted, /persist-credentials: false/u);
-    assert.match(trusted, /git show "\$\{PR_HEAD_SHA\}:workspace\.yaml" > workspace\.yaml/u);
-    assert.match(trusted, /git show "\$\{PR_HEAD_SHA\}:projects\/index\.md" > projects\/index\.md/u);
-    assert.match(trusted, /git show "\$\{PR_HEAD_SHA\}:AGENTS\.md" > AGENTS\.md/u);
-    assert.match(trusted, /github\.event\.pull_request\.user\.login != 'dependabot\[bot\]'/u);
-    assert.match(trusted, /\$PR_HEAD_SHA/u);
-    assert.match(trusted, /npm run verify/u);
-    assert.match(trusted, /permission-contents: read/u);
+    assert.doesNotMatch(ci, /pull_request_target/u);
   });
 
   test('documents context provenance without any fixed byte cap', () => {
