@@ -16,6 +16,9 @@ Effort: `medium` by default; `high` only for `deep` and for the lead coordinator
 
 Subagent calls always set the tier explicitly; a subagent never inherits a `frontier` parent. When `fast` is insufficient, escalate to `routine`. Claude Code tier agents with tool allowlists live in `agents/`; `hooks/agent-tier-guard.mjs` denies a `deep` review without a high-risk subject and an untiered subagent without a model (`global/settings-guard.md`).
 
+Parallel subagents: the maximum is in `global/core.md` (5 per session, of which at most 3 `standard` or `deep`). `hooks/limits-balancer.mjs` lowers it when the plan limits run short: level OK 5 per session, FAST 4 over all sessions, LOW 2 over all sessions, EMPTY 1 and only for a session of rank 1 (thresholds: `global/settings-guard.md`).
+The hook grants nothing beyond that maximum. After a refusal wait for a free place or the time it names; do not start the work another way.
+
 Superpowers skills, main sessions only: new feature or spec → `superpowers:brainstorming`; plan with 3+ tasks → `superpowers:writing-plans`; bug after one failed attempt → `superpowers:systematic-debugging`. The agents in `agents/` get no Skill tool; `agents/executor.md` holds the condensed discipline. Project and role rules win.
 
 Review feedback: first check the finding against the code, then fix it; reject a wrong finding with the reason. If the reviewer keeps it, it is disputed and a human decides (`global/reviewer.md`).

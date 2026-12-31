@@ -274,6 +274,114 @@ the two rules above. Copy it to `~/.claude/hooks/` and add a second `PreToolUse`
 Smoke check: `echo '{"tool_name":"Agent","tool_input":{"subagent_type":"deep-reviewer","prompt":"Review button padding"}}' | /opt/homebrew/bin/node ~/.claude/hooks/agent-tier-guard.mjs`
 prints a JSON `deny`; with `"prompt":"Review the OTP sign-in flow"` it prints nothing.
 
+## Limits balancer
+
+`hooks/limits-balancer.mjs` lowers the number of subagents that run at once when the plan limits
+run short. It reads no credentials and calls no network: it stores the answer of the desktop app's
+tool `mcp__ccd_session_mgmt__get_usage` whenever a session calls it.
+
+| Level | 5-hour window | Weekly window | Places |
+| --- | --- | --- | --- |
+| OK | otherwise | otherwise | 5 per session |
+| FAST | used >= 70 % and pace > 1.1 | used >= 40 % and pace > 1.25 | 4 over all sessions |
+| LOW | used >= 85 % | used >= 90 %, or used >= 80 % and pace > 1.5 | 2 over all sessions |
+| EMPTY | used >= 95 % | used >= 97 % | 1, only for a session of rank 1 |
+
+Pace is the used share divided by the elapsed share of the window. The worse window decides; a
+window that resets within 20 minutes counts as OK.
+
+- `PreToolUse` on `Agent|Task` allows or denies a launch. An allowed launch reserves its place for
+  2 minutes, so several launches in one message count. A launch that another hook or a permission
+  refuses also holds its place for these 2 minutes. On FAST, LOW and EMPTY the last free place is
+  kept for a session of better rank if one was active in the last 15 minutes and is below its own cap. A call from inside a
+  subagent is always allowed.
+- When the data is older than 10 minutes or a window has reset since, the first launch is denied with
+  the request to call the usage tool. A repeat within 5 minutes without new data is decided by the last
+  known level of the windows that have not reset since (use only grows until a reset); without any such
+  window it is allowed. Launches within 3 seconds of the first denial belong to
+  the same message and are denied too.
+- `SubagentStart` / `SubagentStop` keep the registry of running subagents. An entry without a stop is
+  dropped after 2 hours.
+- `PostToolUse` marks the session as active. On LOW and EMPTY it tells a session, at most once per
+  30 minutes, to finish the step, save and stop, if a session of better rank is active.
+
+It is a cost rule, not a security control: on bad input, a broken file or an internal error it
+allows the call and writes one line to stderr. State is kept in `~/.cache/limits-balancer/`. It does not
+check the limit of 3 `standard`/`deep` subagents; that stays a written rule.
+
+Copy it to `~/.claude/hooks/` and add these entries to the `hooks` object, next to the existing ones:
+
+```json
+{
+  "PreToolUse": [
+    {
+      "matcher": "Agent|Task",
+      "hooks": [{ "type": "command", "command": "\"/opt/homebrew/bin/node\" \"$HOME/.claude/hooks/limits-balancer.mjs\"", "timeout": 10 }]
+    }
+  ],
+  "PostToolUse": [
+    {
+      "matcher": "*",
+      "hooks": [{ "type": "command", "command": "\"/opt/homebrew/bin/node\" \"$HOME/.claude/hooks/limits-balancer.mjs\"", "timeout": 10 }]
+    }
+  ],
+  "SubagentStart": [
+    {
+      "hooks": [{ "type": "command", "command": "\"/opt/homebrew/bin/node\" \"$HOME/.claude/hooks/limits-balancer.mjs\"", "timeout": 10 }]
+    }
+  ],
+  "SubagentStop": [
+    {
+      "hooks": [{ "type": "command", "command": "\"/opt/homebrew/bin/node\" \"$HOME/.claude/hooks/limits-balancer.mjs\"", "timeout": 10 }]
+    }
+  ]
+}
+```
+
+Optional config `~/.claude/limits-balancer.json` (local, never in this repository):
+
+```json
+{
+  "journalsDir": "~/path/to/journals",
+  "rank": { "release": 1, "main-app": 2 },
+  "caps": { "side-project": 1 },
+  "defaultRank": 3
+}
+```
+
+The role of a session is the name (without `.md`) of the file in `journalsDir` that has the line
+`Session: <session id>` within its first 2 KB. Rank 1 is the best; a role that is not listed gets
+`defaultRank` (99 if absent). A cap limits one session on every level, also without usage data; it
+never raises the number of places. Without a config, or when `journalsDir` cannot be read, every
+session has rank 1 and no cap.
+
+Smoke check, in a temporary home so that the real state is not touched:
+
+```bash
+export T=$(mktemp -d) H=~/.claude/hooks/limits-balancer.mjs
+echo '{"hook_event_name":"PreToolUse","tool_name":"Agent","session_id":"smoke","tool_input":{}}' | HOME=$T /opt/homebrew/bin/node "$H"
+```
+
+prints a JSON `deny` that asks for the usage tool; the same command again after 3 seconds prints
+nothing on stdout.
+
+Live check of the first installation. The hook documentation does not give the shape of
+`tool_response` for MCP tools and says little about background agents, so confirm in a new session
+of the desktop app:
+
+1. Call the usage tool. `~/.cache/limits-balancer/usage.json` must hold the percents and reset times
+   that the tool showed. If not, `tool_response` does not carry them and the hook stays without data.
+2. Start one foreground and one background subagent. While each runs,
+   `~/.cache/limits-balancer/state.json` must have an entry with its `id`; after it ends the entry must
+   be gone. Resume a finished subagent once and check the same.
+3. Cancel a running subagent. If `SubagentStop` does not fire, its entry stays and its place is free only
+   after 2 hours; report it.
+
+If check 1 or 2 fails, switch the hook off and report it.
+
+To switch it off, remove its four entries from `~/.claude/settings.json`; `~/.cache/limits-balancer/`
+can then be deleted.
+
 ## Agent definitions
 
 `agents/*.md` are the Claude Code tier agents (`executor`, `reviewer`, `deep-reviewer`,
