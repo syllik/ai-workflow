@@ -83,7 +83,8 @@ and `mcp__ccd_host__clean_up_worktrees` are denied (data loss); the other local
 `mcp__ccd_turn__*`, `mcp__ccd_host__*`, `mcp__ccd_directory__*`, `mcp__ccd_sidebar__*` and
 `mcp__Claude_Browser__preview_*` tools are never denied; `mcp__terminal__run_in_terminal` calls
 whose `command` fails the same Bash check (or has no `command`);
-`scripts/repository/cli.mjs create` and `apply`, run directly or with `node`, `npm` or `npx` (`check` passes); and commands
+`scripts/repository/cli.mjs create` and `apply`, run directly or with `node`, `npm` or `npx`, also behind
+another program such as `caffeinate` (`check` passes); and commands
 nested deeper than 8 levels (uninspectable). Bash commands are split by a quote-aware tokenizer that also checks
 `$(...)`, `<(...)`, zsh `=(...)` and backtick bodies, `sh|bash|zsh -c` strings, `eval` and
 `env -S`; here-document bodies are skipped up to their delimiter line (with an unquoted delimiter
@@ -236,6 +237,7 @@ If step 2 is not denied, the hook is not running; fix the registration before re
 - Commands run by other programs are not seen: `find ... -exec git push`, `xargs` with
   constructed arguments (`echo push | xargs git`) and git aliases that push, including aliases
   defined at run time (`git -c alias.p=push p`).
+- Code given to `node -e` is not read, so an import of `scripts/repository/*.mjs` in it is not seen.
 - Browser automation (`mcp__Claude_Browser__*`, `mcp__claude-in-chrome__*`) and computer-use
   (`mcp__computer-use__*`) tools are not covered; a write made by clicking or typing in a page or
   app is not detected (only tool names that contain a write verb, such as `tabs_create`, are

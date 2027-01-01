@@ -25,8 +25,9 @@ function parseArgs([command, ...args]) {
   const options = {};
   if (!Object.hasOwn(OPTIONS, command ?? '')) throw new Error(USAGE);
   while (args.length > 0) {
-    const name = args.shift().replace(/^--/u, '');
-    if (!OPTIONS[command].includes(name) || Object.hasOwn(options, name)) throw new Error(USAGE);
+    const word = args.shift();
+    const name = word.slice(2);
+    if (!word.startsWith('--') || !OPTIONS[command].includes(name) || Object.hasOwn(options, name)) throw new Error(USAGE);
     if (command === 'create' && name === 'yes') options.yes = true;
     else {
       options[name] = args.shift();
@@ -98,8 +99,8 @@ function runCreate({ yes, ...options }, { standard, manifest, gh, git, out, slee
   const request = readRequest(options, standard, manifest);
   return create(request, {
     github: createWriter(gh, { repository: request.repository, create: true, record: !request.isPrivate }),
-    git: createGit(git, 'master'),
-    recordGit: request.isPrivate ? null : createGit(git, `chore/register-${request.name}`),
+    git: createGit(git, 'master', request.repository),
+    recordGit: request.isPrivate ? null : createGit(git, `chore/register-${request.name}`, `${standard.owner}/ai-workflow`),
     manifest,
     confirmed: yes === true,
     out,

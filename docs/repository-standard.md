@@ -129,15 +129,15 @@ node scripts/repository/cli.mjs create --name <name> --description "<purpose>" -
 Name, purpose, visibility and licence come from the owner. If one is missing, the command stops and sends nothing: ask, do
 not guess. Without `--yes` it only prints the steps. With `--yes` it does them:
 
-1. Creates the repository from `syllik/repository-template` and reads its visibility back. A wrong one stops the run
-   before any push.
+1. Checks that `syllik/repository-template` has its rules with the managed blocks and its CI. Creates the repository from it
+   and reads its visibility back. A wrong one stops the run before any push.
 2. Clones it to `~/Desktop/WORK/syllik/<name>`.
 3. Pushes one start commit: README, licence, managed blocks, `.ai/context.md` with the status `active`.
 4. Sets the branch rule and the other settings with the code of `apply`.
 5. Waits up to 10 minutes for the check `ci`. A public repository then requires it.
 6. For a public project, opens one pull request here with its record in `workspace.yaml`, `standard.yaml` and
    `projects/index.md`. The group of the record is `projects`; the owner may change it before the merge. A private project
-   is not named in any public place.
+   is not named in any public place: the visibility is read again before the record is sent.
 7. Runs `check` and says what is left for the owner.
 
 If it stops, repair what it names and repeat the same command: it skips what is done. It never deletes a repository. It

@@ -6,9 +6,10 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { isDeepStrictEqual } from 'node:util';
 import { parse, stringify } from 'yaml';
 import { validateManifest } from '../workspace/manifest.mjs';
-import { renderAgentsBlock, renderClaudeBlock, renderContextScaffold, renderProjectIndex, replaceManagedBlock } from '../workspace/render.mjs';
+import { markerState, renderAgentsBlock, renderClaudeBlock, renderContextScaffold, renderProjectIndex, replaceManagedBlock } from '../workspace/render.mjs';
 import { makePlan, readCheck, runPlan } from './apply.mjs';
 import { compare, describeLine } from './compare.mjs';
+import { urlOf } from './git.mjs';
 import { RULESET_NAME } from './github.mjs';
 import { settingsFor, validateStandard } from './settings.mjs';
 
@@ -18,6 +19,8 @@ const LICENSES = { MIT: 'mit', 'Apache-2.0': 'apache-2.0', 'CC-BY-4.0': 'cc-by-4
 const RECORD_FILES = ['workspace.yaml', 'standard.yaml', 'projects/index.md'];
 // The owner does not name a group; he may change it in the pull request.
 const GROUP = 'projects';
+// What the template must have, with the managed block of the file.
+const TEMPLATE_FILES = { 'AGENTS.md': 'agents-routing', 'CLAUDE.md': 'claude-routing', '.github/workflows/ci.yml': null };
 
 // The words of the owner -> what will be created. Throws before any call when something is missing or wrong.
 export function readRequest(options, standard, manifest) {
@@ -49,7 +52,6 @@ export function readRequest(options, standard, manifest) {
   return { repository, name, description, isPrivate, license, record, standard: validateStandard({ ...standard, repositories: [...others, record] }) };
 }
 
-const urlOf = (repository) => `https://github.com/${repository}.git`;
 const blobId = (text) => createHash('sha1').update(`blob ${Buffer.byteLength(text)}\0`).update(text).digest('hex');
 const sameFiles = (left, right) => left.size === right.size && [...left].every(([file, id]) => right.get(file) === id);
 
@@ -101,7 +103,7 @@ export async function create(request, { github, git, recordGit, manifest, confir
     }
   }
 
-  // Stops on a repository that this command did not make. The visibility is read here before every push.
+  // Stops on a repository that this command did not make. The visibility is read here before every push and before the record.
   async function readOwn() {
     const repo = await readRepository();
     if (repo === null) return null;
@@ -119,8 +121,18 @@ export async function create(request, { github, git, recordGit, manifest, confir
     return new Map(tree.filter(({ type }) => type !== 'tree').map((entry) => [entry.path, `${entry.mode} ${entry.sha}`]));
   }
 
+  const readText = async (url) => Buffer.from((await github.request('GET', url)).content, 'base64').toString('utf8');
+
+  async function checkTemplate() {
+    const files = await readTree(template, 'HEAD');
+    for (const [file, block] of Object.entries(TEMPLATE_FILES)) {
+      if (!files.has(file)) stop(`${template} has no ${file}`);
+      if (block && markerState(await readText(`repos/${template}/contents/${file}`), block).kind !== 'valid') stop(`${template} has no managed block in ${file}`);
+    }
+  }
+
   async function bootstrapFiles(first) {
-    const textOf = async (file) => Buffer.from((await get(`/contents/${file}?ref=${first.sha}`)).content, 'base64').toString('utf8');
+    const textOf = (file) => readText(`${base}/contents/${file}?ref=${first.sha}`);
     const year = first.commit.committer.date.slice(0, 4);
     const notice = `Copyright (c) ${year} ${HOLDER}`;
     const key = LICENSES[license];
@@ -185,7 +197,7 @@ export async function create(request, { github, git, recordGit, manifest, confir
     }));
     if ((await git(folder, 'rev-parse', 'HEAD^')).trim() !== first.sha || !sameFiles(committed, expected)) stop(`${folder} has a commit that is not the one of this command`);
     await readOwn();
-    await git(folder, 'push', 'origin', 'HEAD:refs/heads/master');
+    await git(folder, 'push', urlOf(repository), 'HEAD:refs/heads/master');
   }
 
   async function waitForCheck(check) {
@@ -199,6 +211,7 @@ export async function create(request, { github, git, recordGit, manifest, confir
   async function registerProject() {
     const central = `${owner}/ai-workflow`;
     const branch = `chore/register-${name}`;
+    await readOwn(); // the owner may have made it private while CI ran
     const [pull] = await github.request('GET', `repos/${central}/pulls?state=all&per_page=100&head=${owner}:${branch}`);
     if (pull) return pull.merged_at ? null : `${pull.state === 'open' ? 'merge' : 'closed without a merge, decide about'} ${pull.html_url}`;
     const temporary = mkdtempSync(path.join(tmpdir(), 'repository-record-'));
@@ -217,8 +230,10 @@ export async function create(request, { github, git, recordGit, manifest, confir
         for (const file of RECORD_FILES) writeFileSync(path.join(temporary, file), files[file]);
         await recordGit(temporary, 'add', '--', ...RECORD_FILES);
         await recordGit(temporary, 'commit', '--message', `chore: register ${name}`);
-        await recordGit(temporary, 'push', 'origin', `HEAD:refs/heads/${branch}`);
+        await readOwn();
+        await recordGit(temporary, 'push', urlOf(central), `HEAD:refs/heads/${branch}`);
       }
+      await readOwn();
       const { html_url: url } = await github.write('POST', `repos/${central}/pulls`, {
         title: `chore: register ${name}`,
         head: branch,
@@ -236,6 +251,7 @@ export async function create(request, { github, git, recordGit, manifest, confir
   if (login !== owner) stop(`gh is logged in as ${login}, not ${owner}`);
   const source = await github.request('GET', `repos/${template}`);
   if (!source.is_template || source.default_branch !== 'master') stop(`${template} is not a template with the default branch master`);
+  await checkTemplate();
   const existing = await readOwn();
   let history = existing && await readHistory();
   const cloned = existsSync(folder);

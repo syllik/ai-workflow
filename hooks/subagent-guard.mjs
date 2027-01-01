@@ -38,7 +38,7 @@
 // arithmetic (`((...))`, `$((...))`, `$[...]`) is not a here-document. `$'...'` escapes are
 // decoded as bash does, and `$"..."` is quoted like `"..."`. Input nested deeper than MAX_DEPTH is
 // denied as uninspectable. `scripts/repository/cli.mjs create` and `apply`, run directly or with node and its
-// relatives, are denied; `check` is not. It is a guard against mistakes, not a sandbox: values built at run time
+// relatives, also behind another program (`caffeinate -i node ...`), are denied; `check` is not. It is a guard against mistakes, not a sandbox: values built at run time
 // (for example `g=git; $g push`) are not resolved.
 
 import { realpathSync } from 'node:fs';
@@ -96,6 +96,8 @@ const MCP_DEFAULT_DENY_SERVERS = new Set(['ccd_session', 'ccd_session_mgmt', 'te
 const STDIN_SOURCES = new Set(['cat', 'echo', 'printf']);
 // Programs that run a script file: `scripts/repository/cli.mjs create` and `apply` are denied under them.
 const RUNNERS = /^(?:node(?:js)?[\d.-]*|bun|deno|tsx|npx|npm|pnpm|yarn)$/;
+// Programs that only read or print their words, so a runner among these words does not run.
+const MENTIONS = /^(?:cat|echo|grep|printf|rg)$/;
 // stdinScript result for stdin text that is built at run time (denied).
 const RUNTIME = false;
 
@@ -874,7 +876,9 @@ function isRepositoryProgram(token) {
 }
 
 function repositoryReason(words) {
-  const at = words.findIndex((word, k) => (k === 0 || RUNNERS.test(commandName(words[0]))) && isRepositoryProgram(word)
+  if (MENTIONS.test(commandName(words[0]))) return null;
+  const runner = words.findIndex((word) => RUNNERS.test(commandName(word)));
+  const at = words.findIndex((word, k) => (k === 0 || (runner >= 0 && runner < k)) && isRepositoryProgram(word)
     && braceWords(words[k + 1] ?? '')?.every((next) => next !== 'create' && next !== 'apply') !== true);
   return at < 0 ? null : 'scripts/repository/cli.mjs create or apply';
 }

@@ -10,7 +10,7 @@ import { createGit } from '../scripts/repository/git.mjs';
 import { createGitHub, createWriter } from '../scripts/repository/github.mjs';
 import { DEFAULT_STANDARD_PATH, loadStandard } from '../scripts/repository/settings.mjs';
 import { DEFAULT_MANIFEST_PATH, loadManifest } from '../scripts/workspace/manifest.mjs';
-import { renderAgentsBlock, renderClaudeBlock, renderProjectIndex } from '../scripts/workspace/render.mjs';
+import { renderAgentsBlock, renderClaudeBlock, renderManagedBlock, renderProjectIndex } from '../scripts/workspace/render.mjs';
 
 // A fake GitHub: `gh` is a function over objects in memory, the remotes are bare repositories in a temporary folder.
 const ROOT = path.resolve(import.meta.dirname, '..');
@@ -22,8 +22,8 @@ const TEMPLATE_FILES = {
   '.gitleaks.toml': 'title = "x"\n',
   '.gitattributes': '* text=auto eol=lf\n',
   '.editorconfig': 'root = true\n',
-  'AGENTS.md': '# Rules\n\n## A human decides\n\n- CI: `.github/`\n',
-  'CLAUDE.md': '',
+  'AGENTS.md': `${renderManagedBlock('agents-routing', 'Old text')}\n## A human decides\n\n- CI: \`.github/\`\n`,
+  'CLAUDE.md': renderClaudeBlock(),
   '.ai/context.md': '# Project\n',
   '.github/dependabot.yml': 'version: 2\n',
   '.github/workflows/ci.yml': workflow()
@@ -322,17 +322,18 @@ describe('allowed writes', () => {
 
   test('git: no force, no delete, no other branch, no other command', async () => {
     const seen = [];
-    const git = createGit(async (args) => { seen.push(args); return ''; }, 'master');
+    const git = createGit(async (args) => { seen.push(args); return ''; }, 'master', 'syllik/x');
+    const url = 'https://github.com/syllik/x.git';
     for (const args of [
-      ['push', '--force', 'origin', 'HEAD:refs/heads/master'], ['push', 'origin', '+HEAD:refs/heads/master'], ['push', 'origin', ':refs/heads/master'],
-      ['push', 'origin', 'HEAD:refs/heads/other'], ['push', 'elsewhere', 'HEAD:refs/heads/master'], ['push'], ['reset', '--hard'], ['config', 'x', 'y'],
+      ['push', '--force', url, 'HEAD:refs/heads/master'], ['push', url, '+HEAD:refs/heads/master'], ['push', url, ':refs/heads/master'],
+      ['push', url, 'HEAD:refs/heads/other'], ['push', 'origin', 'HEAD:refs/heads/master'], ['push', 'https://github.com/syllik/y.git', 'HEAD:refs/heads/master'], ['push'], ['reset', '--hard'], ['config', 'x', 'y'],
       ['commit', '--amend'], ['add', '--all'], ['clone', '--', 'https://github.com/syllik/x.git', '/x']
     ]) await assert.rejects(git('/x', ...args), /Call not allowed/u, args.join(' '));
     await assert.rejects(git(null, 'clone', '--', 'https://example.com/syllik/x.git', '/x'), /Call not allowed/u);
-    await assert.rejects(createGit(async () => '', 'chore/register-x')('/x', 'push', 'origin', 'HEAD:refs/heads/master'), /Call not allowed/u);
+    await assert.rejects(createGit(async () => '', 'chore/register-x', 'syllik/x')('/x', 'push', url, 'HEAD:refs/heads/master'), /Call not allowed/u);
     assert.equal(seen.length, 0);
-    await git('/x', 'push', 'origin', 'HEAD:refs/heads/master');
-    assert.deepEqual(seen, [['-C', '/x', 'push', 'origin', 'HEAD:refs/heads/master']]);
+    await git('/x', 'push', url, 'HEAD:refs/heads/master');
+    assert.deepEqual(seen, [['-C', '/x', 'push', url, 'HEAD:refs/heads/master']]);
   });
 });
 
@@ -411,6 +412,23 @@ describe('apply', () => {
     assert.deepEqual(live.rulesets[0].bypass_actors, bypass);
     assert.equal(live.actions.sha_pinning_required, true);
     assert.deepEqual(live.workflowToken, { default_workflow_permissions: 'read', can_approve_pull_request_reviews: false });
+  });
+
+  test('a hidden bypass list stops the run before the first write', async () => {
+    const world = exampleWorld({ rulesets: [ruleset({ bypass_actors: undefined })] });
+    const { code, errors } = await world.run('apply', '--repository', 'syllik/example');
+    assert.equal(code, 2);
+    assert.match(errors, /GitHub hides the bypass list/u);
+    assert.deepEqual(world.writes, []);
+  });
+
+  test('the allowed actions stay when the pin setting is switched on', async () => {
+    const world = exampleWorld();
+    world.repos['syllik/example'].actions.allowed_actions = 'selected';
+    const { code, errors } = await world.run('apply', '--repository', 'syllik/example', '--yes', await planNumber(world));
+    assert.equal(errors, '');
+    assert.equal(code, 0);
+    assert.deepEqual(world.repos['syllik/example'].actions, { enabled: true, allowed_actions: 'selected', sha_pinning_required: true });
   });
 
   test('a check that could lock the repository is not required', async () => {
@@ -528,6 +546,16 @@ describe('create', () => {
     assert.deepEqual(world.calls, []);
   });
 
+  test('a word without -- is refused, a stray `yes` does not confirm', async () => {
+    const world = createWorld();
+    for (const args of [['create', ...words(), 'yes'], ['create', 'name', 'fresh', ...words({ name: undefined })], ['apply', 'repository', 'syllik/example'], ['check', 'standard', 'x']]) {
+      const { code, errors } = await world.run(...args);
+      assert.equal(code, 2, args.join(' '));
+      assert.match(errors, /^Usage:/u);
+    }
+    assert.deepEqual(world.calls, []);
+  });
+
   test('without --yes it prints the steps and writes nothing', async () => {
     const world = createWorld();
     const { code, output } = await world.run('create', ...words());
@@ -591,6 +619,95 @@ describe('create', () => {
     assert.equal((await world.run('create', ...words({ visibility: 'private' }), '--yes')).code, 2);
     assert.equal(world.count('push HEAD:refs/heads/master'), 0);
   });
+
+  for (const [moment, call, commits, sent] of [
+    ['while the check runs', 'PUT repos/syllik/fresh/rulesets/9', 1, 0],
+    ['before the push of the record', 'git commit', 2, 0],
+    ['before the pull request', 'git push', 2, 1]
+  ]) {
+    test(`public that becomes private ${moment}: nothing more goes to the public repository`, async () => {
+      const world = createWorld();
+      world.check = null; // green after the first round of settings, so the required check is the last write before the record
+      world.onWrite = (done) => {
+        if (done.endsWith('/automated-security-fixes')) world.check = 'success';
+        if (done === call && world.count('commit') === commits) world.repos['syllik/fresh'].repo.private = true;
+      };
+      const { code, errors } = await world.run('create', ...words(), '--yes');
+      assert.equal(code, 2);
+      assert.match(errors, /is private on GitHub, not public/u);
+      assert.equal(world.count('commit'), commits);
+      assert.equal(world.count('push HEAD:refs/heads/chore/register-fresh'), sent);
+      assert.deepEqual(world.pulls, []);
+      if (commits === 1) assert.equal(world.calls.some((args) => args.join(' ').includes('syllik/ai-workflow')), false);
+    });
+  }
+
+  // Stops right after the clone; the next run goes on in this folder.
+  async function clonedWorld() {
+    const world = createWorld();
+    world.onWrite = (call) => { if (call === 'git clone') throw new Error('connection lost'); };
+    assert.equal((await world.run('create', ...words(), '--yes')).code, 2);
+    world.onWrite = () => {};
+    return { world, folder: path.join(world.folder, 'Desktop/WORK/syllik/fresh') };
+  }
+
+  test('a push address in the clone does not redirect the push', async () => {
+    const { world, folder } = await clonedWorld();
+    world.addRepository('syllik/other');
+    world.git('-C', folder, 'config', 'remote.origin.pushurl', 'https://github.com/syllik/other.git');
+    const { code, errors } = await world.run('create', ...words(), '--yes');
+    assert.equal(errors, '');
+    assert.equal(code, 0);
+    expectReady(world);
+    assert.equal(world.git('-C', world.bare('syllik/other'), 'rev-list', '--count', 'master').trim(), '1');
+  });
+
+  test('a clone of another repository in the folder stops the run', async () => {
+    const { world, folder } = await clonedWorld();
+    world.addRepository('syllik/other');
+    world.git('-C', folder, 'config', 'remote.origin.url', 'https://github.com/syllik/other.git');
+    const before = world.writes.length;
+    const { code, errors } = await world.run('create', ...words(), '--yes');
+    assert.equal(code, 2);
+    assert.match(errors, /is taken/u);
+    assert.equal(world.writes.length, before);
+  });
+
+  test('a local commit that is not ours is not pushed', async () => {
+    const { world, folder } = await clonedWorld();
+    writeFileSync(path.join(folder, 'mine.txt'), 'x\n');
+    world.git('-C', folder, 'add', '--all');
+    world.git('-C', folder, 'commit', '--quiet', '--message', 'mine');
+    const { code, errors } = await world.run('create', ...words(), '--yes');
+    assert.equal(code, 2);
+    assert.match(errors, /has a commit that is not the one of this command/u);
+    assert.equal(world.count('push HEAD:refs/heads/master'), 0);
+  });
+
+  for (const [title, ours] of [['without our record', false], ['with our record and one more file', true]]) {
+    test(`a foreign record branch ${title} gets no pull request`, async () => {
+      const world = createWorld();
+      const branch = 'chore/register-fresh';
+      if (ours) {
+        world.onWrite = (call) => { if (call === 'git push' && world.count(`push HEAD:refs/heads/${branch}`) === 1) throw new Error('connection lost'); };
+        assert.equal((await world.run('create', ...words(), '--yes')).code, 2);
+        world.onWrite = () => {};
+      }
+      const clone = path.join(world.folder, 'other-clone');
+      world.git('clone', '--quiet', world.bare('syllik/ai-workflow'), clone);
+      world.git('-C', clone, 'switch', '--quiet', ...(ours ? [] : ['--create']), branch);
+      // Without our record only an allowed file is changed, so each of the two limits is needed.
+      const file = path.join(clone, ours ? 'new.txt' : 'projects/index.md');
+      writeFileSync(file, 'foreign\n');
+      world.git('-C', clone, 'add', '--all');
+      world.git('-C', clone, 'commit', '--quiet', '--message', 'foreign');
+      world.git('-C', clone, 'push', '--quiet', 'origin', `HEAD:refs/heads/${branch}`);
+      const { code, errors } = await world.run('create', ...words(), '--yes');
+      assert.equal(code, 2);
+      assert.match(errors, /the branch chore\/register-fresh of syllik\/ai-workflow is not the one of this command/u);
+      assert.deepEqual(world.pulls, []);
+    });
+  }
 
   test('interrupted after any write, the same command finishes it and repeats nothing', async () => {
     let stops = 0;
@@ -671,6 +788,17 @@ describe('create', () => {
     assert.match((await world.run('create', ...words(), '--yes')).errors, /changes of somebody else: README\.md/u);
     assert.equal(readFileSync(path.join(folder, 'README.md'), 'utf8'), 'My text\n');
     assert.equal(world.count('push HEAD:refs/heads/master'), 0);
+  });
+
+  test('a template without its rules, their managed blocks or its CI stops the run', async () => {
+    for (const [file, text] of [['AGENTS.md'], ['CLAUDE.md'], ['.github/workflows/ci.yml'], ['AGENTS.md', '# Rules\n'], ['CLAUDE.md', '@AGENTS.md\n']]) {
+      const { [file]: ignored, ...files } = TEMPLATE_FILES;
+      const world = createWorld({ templateFiles: text ? { ...files, [file]: text } : files });
+      const { code, errors } = await world.run('create', ...words(), '--yes');
+      assert.equal(code, 2, file);
+      assert.ok(errors.includes(`syllik/repository-template has no ${text ? 'managed block in ' : ''}${file}`), errors);
+      assert.deepEqual(world.writes, []);
+    }
   });
 
   test('another login and a template that is not ready stop the run', async () => {
