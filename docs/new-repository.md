@@ -43,7 +43,7 @@ gh api orgs/<org>/actions/permissions/workflow --jq '.default_workflow_permissio
 
 | Set | Who | Check |
 | --- | --- | --- |
-| License and the repository itself ([README](../README.md), "Создать проект") | owner chooses, agent adds the file | `LICENSE` or a rights notice is in the first commit |
+| License and the repository itself ([README](../README.md), "Создать проект") | owner chooses, agent adds the file | `LICENSE` or a rights notice is there before any project content |
 | Secrets are stopped before the push: 2.1 to 2.4 below | each developer: 2.1; agent: 2.2; owner: 2.3 | the `.env` test in [step 5](#5-test-pull-request) |
 | `AGENTS.md` with the paths where a human decides: 2.5 below | agent; owner confirms the list | the list names real paths of this repository |
 

@@ -93,14 +93,13 @@ describe('workflow documentation', () => {
     assert.match(policy, /Only a human merges|Human merges/iu);
   });
 
-  test('preserves workspace documentation and lifecycle gates', () => {
-    for (const filePath of ['FLOW.md', 'global/core.md', 'global/architect.md']) {
+  test('has one project list and keeps the lifecycle gates', () => {
+    for (const filePath of ['FLOW.md', 'global/core.md']) {
       const policy = text(filePath);
-      assert.match(policy, /syllik\/syllik/u, filePath);
-      assert.match(policy, /docs\/workspace\.md/u, filePath);
-      assert.match(policy, /docs\/repositories\.md/u, filePath);
-      assert.match(policy, /README\.md.*stable/isu, filePath);
+      assert.match(policy, /The project list is `workspace\.yaml`.*`projects\/index\.md`/u, filePath);
+      assert.match(policy, /`syllik\/syllik` links to/u, filePath);
     }
+    assert.match(text('global/core.md'), /exactly that one repository.*stop and ask; never guess/u);
     assert.match(text('FLOW.md'), /deployment\/merge settings/iu);
   });
 
