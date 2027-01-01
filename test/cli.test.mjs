@@ -147,9 +147,9 @@ describe('workspace CLI', () => {
       const remoteRoot = makeFixtureRoot();
       try {
         const baseTarget = {
-          id: 'syllik/life-ops-bot',
-          repository: 'syllik/life-ops-bot',
-          localPath: 'personal/life-ops-bot',
+          id: 'syllik/sample-bot',
+          repository: 'syllik/sample-bot',
+          localPath: 'personal/sample-bot',
           group: 'personal',
           access: 'managed',
           status: 'onboarding',
@@ -166,7 +166,7 @@ describe('workspace CLI', () => {
         writeFileSync(path.join(centralPath, 'AGENTS.md'), renderAgentsBlock(currentManifest), 'utf8');
         writeFileSync(path.join(centralPath, 'CLAUDE.md'), renderClaudeBlock(), 'utf8');
 
-        const remote = path.join(remoteRoot, 'life-ops-bot');
+        const remote = path.join(remoteRoot, 'sample-bot');
         initFixtureRepo(remote, `https://${currentTarget.repository}.git`, currentTarget.integrationBranch);
         if (routing === 'malformed') {
           writeFileSync(path.join(remote, 'AGENTS.md'), '<!-- ai-workflow:agents-routing:start -->\n', 'utf8');
@@ -196,9 +196,9 @@ describe('workspace CLI', () => {
     const remoteRoot = makeFixtureRoot();
     try {
       const baseTarget = {
-        id: 'syllik/life-ops-bot',
-        repository: 'syllik/life-ops-bot',
-        localPath: 'personal/life-ops-bot',
+        id: 'syllik/sample-bot',
+        repository: 'syllik/sample-bot',
+        localPath: 'personal/sample-bot',
         group: 'personal',
         access: 'managed',
         status: 'onboarding',
@@ -215,7 +215,7 @@ describe('workspace CLI', () => {
       writeFileSync(path.join(centralPath, 'AGENTS.md'), renderAgentsBlock(currentManifest), 'utf8');
       writeFileSync(path.join(centralPath, 'CLAUDE.md'), renderClaudeBlock(), 'utf8');
 
-      const remote = path.join(remoteRoot, 'life-ops-bot');
+      const remote = path.join(remoteRoot, 'sample-bot');
       initFixtureRepo(remote, `https://${currentTarget.repository}.git`, currentTarget.integrationBranch);
       writeFileSync(path.join(remote, 'AGENTS.md'), renderAgentsBlock(currentManifest), 'utf8');
       writeFileSync(path.join(remote, 'CLAUDE.md'), renderClaudeBlock(), 'utf8');
@@ -239,9 +239,9 @@ describe('workspace CLI', () => {
     const remoteRoot = makeFixtureRoot();
     try {
       const baseTarget = {
-        id: 'syllik/life-ops-bot',
-        repository: 'syllik/life-ops-bot',
-        localPath: 'personal/life-ops-bot',
+        id: 'syllik/sample-bot',
+        repository: 'syllik/sample-bot',
+        localPath: 'personal/sample-bot',
         group: 'personal',
         access: 'managed',
         status: 'onboarding',
@@ -258,7 +258,7 @@ describe('workspace CLI', () => {
       writeFileSync(path.join(centralPath, 'AGENTS.md'), renderAgentsBlock(currentManifest), 'utf8');
       writeFileSync(path.join(centralPath, 'CLAUDE.md'), renderClaudeBlock(), 'utf8');
 
-      const remote = path.join(remoteRoot, 'life-ops-bot');
+      const remote = path.join(remoteRoot, 'sample-bot');
       initFixtureRepo(remote, `https://${currentTarget.repository}.git`, currentTarget.integrationBranch);
       mkdirSync(path.join(remote, '.ai'), { recursive: true });
       writeFileSync(path.join(remote, currentTarget.contextPath), renderContextScaffold(currentTarget), 'utf8');
@@ -289,9 +289,9 @@ describe('workspace CLI', () => {
         integrationBranch: 'develop'
       };
       const baseTarget = {
-        id: 'syllik/life-ops-bot',
-        repository: 'syllik/life-ops-bot',
-        localPath: 'personal/life-ops-bot',
+        id: 'syllik/sample-bot',
+        repository: 'syllik/sample-bot',
+        localPath: 'personal/sample-bot',
         group: 'personal',
         access: 'managed',
         status: 'onboarding',
@@ -309,7 +309,7 @@ describe('workspace CLI', () => {
       writeFileSync(path.join(centralPath, 'AGENTS.md'), renderAgentsBlock(currentManifest), 'utf8');
       writeFileSync(path.join(centralPath, 'CLAUDE.md'), renderClaudeBlock(), 'utf8');
 
-      const remote = path.join(remoteRoot, 'life-ops-bot');
+      const remote = path.join(remoteRoot, 'sample-bot');
       initFixtureRepo(remote, `https://${currentTarget.repository}.git`, currentTarget.integrationBranch);
       mkdirSync(path.join(remote, '.ai'), { recursive: true });
       writeFileSync(path.join(remote, currentTarget.contextPath), renderContextScaffold(currentTarget), 'utf8');
@@ -354,9 +354,9 @@ describe('workspace CLI', () => {
       try {
         const central = fixtureManifest().projects.find(({ repository }) => repository === 'syllik/ai-workflow');
         const baseTarget = {
-          id: 'syllik/life-ops-bot',
-          repository: 'syllik/life-ops-bot',
-          localPath: 'personal/life-ops-bot',
+          id: 'syllik/sample-bot',
+          repository: 'syllik/sample-bot',
+          localPath: 'personal/sample-bot',
           group: 'personal',
           access: 'read-only',
           status: 'active',
@@ -372,7 +372,7 @@ describe('workspace CLI', () => {
         writeFileSync(path.join(centralPath, 'AGENTS.md'), renderAgentsBlock(currentManifest), 'utf8');
         writeFileSync(path.join(centralPath, 'CLAUDE.md'), renderClaudeBlock(), 'utf8');
 
-        const remote = path.join(remoteRoot, 'life-ops-bot');
+        const remote = path.join(remoteRoot, 'sample-bot');
         initFixtureRepo(remote, `https://${currentTarget.repository}.git`, currentTarget.integrationBranch);
         if (routing === 'malformed') {
           writeFileSync(path.join(remote, 'AGENTS.md'), '<!-- ai-workflow:agents-routing:start -->\n', 'utf8');
@@ -403,9 +403,9 @@ describe('workspace CLI', () => {
     try {
       const central = fixtureManifest().projects.find(({ repository }) => repository === 'syllik/ai-workflow');
       const baseTarget = {
-        id: 'syllik/life-ops-bot',
-        repository: 'syllik/life-ops-bot',
-        localPath: 'personal/life-ops-bot',
+        id: 'syllik/sample-bot',
+        repository: 'syllik/sample-bot',
+        localPath: 'personal/sample-bot',
         group: 'personal',
         access: 'managed',
         status: 'active',
@@ -422,7 +422,7 @@ describe('workspace CLI', () => {
       writeFileSync(path.join(centralPath, 'AGENTS.md'), renderAgentsBlock(currentManifest), 'utf8');
       writeFileSync(path.join(centralPath, 'CLAUDE.md'), renderClaudeBlock(), 'utf8');
 
-      const remote = path.join(remoteRoot, 'life-ops-bot');
+      const remote = path.join(remoteRoot, 'sample-bot');
       initFixtureRepo(remote, `https://${currentTarget.repository}.git`, baseTarget.integrationBranch);
       git(remote, 'switch', '--create', currentTarget.integrationBranch);
 
@@ -444,9 +444,9 @@ describe('workspace CLI', () => {
     try {
       const central = fixtureManifest().projects.find(({ repository }) => repository === 'syllik/ai-workflow');
       const baseTarget = {
-        id: 'syllik/life-ops-bot',
-        repository: 'syllik/life-ops-bot',
-        localPath: 'personal/life-ops-bot',
+        id: 'syllik/sample-bot',
+        repository: 'syllik/sample-bot',
+        localPath: 'personal/sample-bot',
         group: 'personal',
         access: 'managed',
         status: 'active',
@@ -463,7 +463,7 @@ describe('workspace CLI', () => {
       writeFileSync(path.join(centralPath, 'AGENTS.md'), renderAgentsBlock(currentManifest), 'utf8');
       writeFileSync(path.join(centralPath, 'CLAUDE.md'), renderClaudeBlock(), 'utf8');
 
-      const remote = path.join(remoteRoot, 'life-ops-bot');
+      const remote = path.join(remoteRoot, 'sample-bot');
       initFixtureRepo(remote, `https://${currentTarget.repository}.git`, baseTarget.integrationBranch);
       git(remote, 'switch', '--create', currentTarget.integrationBranch);
       mkdirSync(path.join(remote, '.ai'), { recursive: true });
@@ -490,9 +490,9 @@ describe('workspace CLI', () => {
     const root = makeFixtureRoot();
     try {
       const target = {
-        id: 'syllik/life-ops-bot',
-        repository: 'syllik/life-ops-bot',
-        localPath: 'personal/life-ops-bot',
+        id: 'syllik/sample-bot',
+        repository: 'syllik/sample-bot',
+        localPath: 'personal/sample-bot',
         group: 'personal',
         access: 'managed',
         status: 'active',
@@ -515,9 +515,9 @@ describe('workspace CLI', () => {
     try {
       const central = fixtureManifest().projects.find(({ repository }) => repository === 'syllik/ai-workflow');
       const baseTarget = {
-        id: 'syllik/life-ops-bot',
-        repository: 'syllik/life-ops-bot',
-        localPath: 'personal/life-ops-bot',
+        id: 'syllik/sample-bot',
+        repository: 'syllik/sample-bot',
+        localPath: 'personal/sample-bot',
         group: 'personal',
         access: 'managed',
         status: 'active',
@@ -526,7 +526,7 @@ describe('workspace CLI', () => {
       };
       const currentTarget = {
         ...baseTarget,
-        contextDependencies: [{ repository: 'syllik/life-ops', integrationBranch: 'master', access: 'read-only' }]
+        contextDependencies: [{ repository: 'syllik/sample', integrationBranch: 'master', access: 'read-only' }]
       };
       const baseManifest = fixtureManifest({ projects: [central, baseTarget] });
       const currentManifest = fixtureManifest({ projects: [central, currentTarget] });

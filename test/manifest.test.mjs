@@ -173,8 +173,8 @@ describe('manifest', () => {
   });
 
   test('rejects duplicate normalized repository identities in an activation base', () => {
-    const project = { repository: 'syllik/life-ops', access: 'managed', status: 'active', integrationBranch: 'master' };
-    const result = validateActivationBaseManifest({ projects: [project, { ...project, repository: 'SYLLIK/LIFE-OPS' }] });
+    const project = { repository: 'syllik/sample', access: 'managed', status: 'active', integrationBranch: 'master' };
+    const result = validateActivationBaseManifest({ projects: [project, { ...project, repository: 'SYLLIK/SAMPLE' }] });
 
     assert.equal(result.valid, false);
     assert.deepEqual(result.findings, [{
