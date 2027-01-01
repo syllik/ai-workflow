@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { describe, test } from 'node:test';
 
@@ -13,13 +14,28 @@ const reusableAgentFiles = [
   ...readdirSync('templates').filter((filePath) => filePath.endsWith('.md')).map((filePath) => `templates/${filePath}`)
 ];
 
+const documents = execFileSync('git', ['ls-files', '-z', '--', '*.md'], { encoding: 'utf8' }).split('\0').filter(Boolean);
+// Old files that are still in Russian. Take a file off the list when it is translated; add none.
+const notTranslatedYet = [
+    '.ai/tasks/github-rooted-agent-architecture/plan.md',
+    '.ai/tasks/github-rooted-workflow-foundation-correction-2/plan.md',
+    '.ai/tasks/github-rooted-workflow-foundation-correction-3/plan.md',
+    '.ai/tasks/github-rooted-workflow-foundation-correction-4/plan.md',
+    '.ai/tasks/github-rooted-workflow-foundation-correction/plan.md',
+    '.ai/tasks/github-rooted-workflow-foundation/plan.md',
+    'projects/gpg-signed-commits/context.md',
+    'projects/syllik/tasks/workspace-navigation/plan.md',
+    'projects/syllik/tasks/workspace-navigation/prompt.md',
+    'projects/syllik/tasks/workspace-navigation/result.md',
+    'projects/youtube-metadata-translator/context.md'
+];
+
 function text(filePath) { return readFileSync(filePath, 'utf8'); }
 
 describe('workflow documentation', () => {
-  test('keeps reusable agent content free of Cyrillic text', () => {
-    const cyrillic = reusableAgentFiles.flatMap((filePath) => text(filePath).split('\n')
-      .filter((line) => /\p{Script=Cyrillic}/u.test(line)).map((line) => `${filePath}: ${line}`));
-    assert.deepEqual(cyrillic, []);
+  test('has all documentation in English', () => {
+    const cyrillic = documents.filter((filePath) => /\p{Script=Cyrillic}/u.test(text(filePath)));
+    assert.deepEqual(cyrillic, notTranslatedYet);
   });
 
   test('routes through the provider-independent role index', () => {
@@ -39,11 +55,11 @@ describe('workflow documentation', () => {
     assert.doesNotMatch(research, /GPT-\d|\b(?:Sol|Luna)\b/iu);
     assert.doesNotMatch(calibration, /GPT-\d|\b(?:Sol|Luna)\b/iu);
     assert.match(readme, /provider-independent/iu);
-    const reviewGuide = readme.split('## Как проходит code review')[1]?.split('## Структура')[0];
+    const reviewGuide = readme.split('## How code review works')[1]?.split('## Structure')[0];
     assert.ok(reviewGuide, 'README must document the independent review lifecycle');
     assert.doesNotMatch(reviewGuide, /codex/iu);
-    assert.doesNotMatch(reviewGuide, /(?:Codex|@codex review).{0,120}(?:default|mandatory|required|единственн)|(?:default|mandatory|required|единственн).{0,120}(?:Codex|@codex review)/iu);
-    assert.match(readme, /Merge выполняет только человек/u);
+    assert.doesNotMatch(reviewGuide, /(?:Codex|@codex review).{0,120}(?:default|mandatory|required|only)|(?:default|mandatory|required|only).{0,120}(?:Codex|@codex review)/iu);
+    assert.match(readme, /Only a human merges/u);
     assert.match(research, /Planner or Architect/u);
     assert.match(calibration, /provider-independent/iu);
     const context = text('.ai/context.md');
