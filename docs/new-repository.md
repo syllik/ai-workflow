@@ -4,6 +4,8 @@ The order for any project on GitHub, before the first product code: organization
 request. "Owner" is the person with admin rights, "agent" prepares files and pull requests. Menu paths start at
 **Settings** of the organization or of the repository. Commands marked (admin) need the owner's login.
 
+How a repository of syllik looks (description, topics, README, files): [repository-standard.md](repository-standard.md).
+
 ## 1. Organization, once
 
 A project in a personal account skips this part.
