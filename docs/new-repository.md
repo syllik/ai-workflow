@@ -4,6 +4,8 @@ The order for any project on GitHub, before the first product code: organization
 request. "Owner" is the person with admin rights, "agent" prepares files and pull requests. Menu paths start at
 **Settings** of the organization or of the repository. Commands marked (admin) need the owner's login.
 
+How syllik repositories look (description, topics, README, files): [repository-standard.md](repository-standard.md).
+
 ## 1. Organization, once
 
 A project in a personal account skips this part.
@@ -147,6 +149,10 @@ Without `if: always()` the job is skipped when another job fails, and GitHub cou
 The owner sets them in **Rulesets**, enforcement Active, bypass list empty. One exception: GitHub does not let an author
 approve their own pull request, so an owner who works alone gets a bypass entry "For pull requests only". It
 covers the whole ruleset, a red check too, so the owner looks at the checks before the merge. Agents never use it.
+
+Personal repositories of syllik are different: agents work there under the owner's login, and a bypass would be theirs
+too. So [`standard.yaml`](../standard.yaml) asks for 0 approvals and no bypass: nobody merges with a red check. In step 5
+do the try with a failing test without the approval: the merge is `BLOCKED`, and after the repair it is allowed.
 
 | Ruleset | Rules | Check |
 | --- | --- | --- |

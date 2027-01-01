@@ -1,0 +1,67 @@
+# Repository standard
+
+How syllik repositories look and are set up. The settings are in [`standard.yaml`](../standard.yaml); this page has
+the rules for texts and pictures. The order of work for a new project is in [new-repository.md](new-repository.md).
+ChipIn repositories follow [their own rules](https://github.com/ChipIn-one/.github/blob/master/docs/workflow/onboarding.md).
+
+## Name and description
+
+- Name: words that people search for, in lower case with hyphens.
+- Description: one English phrase of up to 120 characters: what it does and for whom. No slogans.
+- Website: only a page that exists.
+
+## Topics
+
+6 to 12 topics: purpose, technology, platform, audience. Each one is true for the project and already has other projects
+on its GitHub page. Topics are in `standard.yaml`, not set by hand.
+
+## README
+
+English. A translation is a file of its own, such as `README.ru.md`, with a line of language links at the top of each.
+Parts, in this order; leave out a part that makes no sense for the project.
+
+1. Name and one phrase: what it is and which problem it solves.
+2. Two to four badges: CI, licence, release.
+3. A picture or a short video, if there is something to show.
+4. What it can do: 3 to 6 points.
+5. Quick start: commands that were copied and run on a clean machine.
+6. One example.
+7. Status: works, in development or frozen.
+8. Links: documentation, plan, how to help, security, licence, author.
+
+Long text goes to `docs/`. Every picture has a text description. No invented numbers or reviews, and no requests for
+stars.
+
+| Kind of project | Parts that matter most |
+| --- | --- |
+| Program or library | all |
+| Guide | 1, 4, 6, 7, 8 |
+| Text, such as a manifesto | 1, 3, 7, 8 and the translations |
+| Research | 1, 4, 7, 8, and how to repeat the result |
+
+## Picture for links
+
+1280×640 pixels, up to 1 MB, one style for all projects. GitHub has no API for it: it is uploaded in the browser, in
+**Settings**, **General**, **Social preview**.
+
+## Files
+
+| File | Where |
+| --- | --- |
+| `README.md`, `LICENSE`, `.gitignore`, `.gitleaks.toml`, `.gitattributes`, `.editorconfig` | in every repository |
+| `AGENTS.md` with the list "A human decides", `CLAUDE.md`, `.ai/context.md` | in every repository |
+| CI with one final check named `ci`, `dependabot.yml` | in every repository with code |
+| `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, `SUPPORT.md`, issue forms, pull request template | once, in `syllik/.github`; GitHub shows them in every repository without its own |
+| `CHANGELOG.md`, `CITATION.cff` | only where they are of use |
+
+The contact address in these files is hi@syllik.dev.
+
+## Releases and first tasks
+
+- A project that people can use has releases: a tag such as `v1.0.0` and notes for its users.
+- A project that looks for help has two or three Issues with the label `good first issue`.
+
+## Before a repository becomes public
+
+Look through the files and the whole history for secrets, personal data and names of private projects. What was public
+once cannot be taken back.

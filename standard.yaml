@@ -1,0 +1,83 @@
+# The settings that every repository of syllik has. The text rules are in docs/repository-standard.md.
+#
+# This file is public. Never write the name of a private project here: a private repository gets the
+# defaults, and its description stays on GitHub only.
+schemaVersion: 1
+owner: syllik
+
+defaults:
+  defaultBranch: master
+  merge:
+    squash: true
+    mergeCommit: false
+    rebase: false
+    squashTitle: PR_TITLE
+    squashMessage: BLANK
+    deleteBranchOnMerge: true
+    autoMerge: false
+  features:
+    issues: true
+    wiki: false
+    projects: false
+    discussions: false
+  actions:
+    defaultToken: read
+    canApprovePullRequests: false
+    pinToCommit: true
+  # Extra labels of a repository stay. Nothing deletes a label.
+  labels:
+    - { name: bug, color: d73a4a, description: Something does not work }
+    - { name: enhancement, color: a2eeef, description: New feature or improvement }
+    - { name: documentation, color: 0075ca, description: Documentation only }
+    - { name: question, color: d876e3, description: More information is needed }
+    - { name: good first issue, color: 7057ff, description: Good for a first contribution }
+    - { name: help wanted, color: '008672', description: Help is welcome }
+    - { name: waits-owner, color: fbca04, description: Waits for an answer from the owner }
+  # Free only for public repositories. For a private one `check` says "not available" and goes on.
+  publicOnly:
+    branchRules:
+      pullRequestRequired: true
+      approvals: 0 # one maintainer: GitHub does not let authors approve their own pull request
+      resolvedThreadsRequired: true
+      requiredCheck: ci
+      upToDateBranchRequired: true
+      linearHistory: true
+      forcePush: false
+      deletion: false
+      bypass: []
+    security:
+      secretScanning: true
+      pushProtection: true
+      privateVulnerabilityReports: true
+  security:
+    dependabotAlerts: true
+    dependabotUpdates: true
+
+limits:
+  description: 120
+  topics: { min: 6, max: 12 }
+
+# Archived repositories and forks are always left out. Here: active public repositories that are not changed.
+skip:
+  - syllik/deep-dark-factory
+  - syllik/gpg-signed-commits # goes to the archive
+
+# Public repositories: the texts that GitHub shows, and `overrides` with the same keys as `defaults`.
+# `null` switches a setting off; `requiredCheck: null` also drops `upToDateBranchRequired`, which GitHub keeps in the
+# same rule. `topics: []` means no topics, and `limits.topics` does not apply.
+repositories:
+  - repository: syllik/ai-workflow
+    description: Rules, agents and hooks for running many AI coding sessions across GitHub repositories, with a human who merges
+    homepage: ''
+    topics: [ai-agents, claude-code, developer-workflow, prompt-engineering, code-review, automation]
+    overrides: { publicOnly: { branchRules: { requiredCheck: verify } } }
+  - repository: syllik/the-library-we-built
+    description: A short manifesto about artificial intelligence in 100 languages
+    homepage: ''
+    topics: [manifesto, artificial-intelligence, ai-ethics, translation, multilingual, human-ai]
+    overrides: { publicOnly: { branchRules: { requiredCheck: null } } } # no CI yet
+  - repository: syllik/syllik
+    description: Projects, links, open-source work, and support.
+    homepage: https://syllik.dev
+    topics: [] # the profile page is not a project
+    overrides: { publicOnly: { branchRules: { requiredCheck: profile-ci } } }
