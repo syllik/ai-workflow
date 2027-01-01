@@ -15,9 +15,9 @@ describe('workspace operations', () => {
     try {
       const central = fixtureManifest().projects.find(({ repository }) => repository === 'syllik/ai-workflow');
       const baseTarget = {
-        id: 'syllik/life-ops-bot',
-        repository: 'syllik/life-ops-bot',
-        localPath: 'personal/life-ops-bot',
+        id: 'syllik/sample-bot',
+        repository: 'syllik/sample-bot',
+        localPath: 'personal/sample-bot',
         group: 'personal',
         access: 'managed',
         status: 'onboarding',
@@ -27,7 +27,7 @@ describe('workspace operations', () => {
       const currentTarget = { ...baseTarget, status: 'active' };
       const baseManifest = fixtureManifest({ projects: [central, baseTarget] });
       const currentManifest = fixtureManifest({ projects: [central, currentTarget] });
-      const remote = path.join(remoteRoot, 'life-ops-bot');
+      const remote = path.join(remoteRoot, 'sample-bot');
       initFixtureRepo(remote, `https://${currentTarget.repository}.git`, currentTarget.integrationBranch);
       mkdirSync(path.join(remote, '.ai'), { recursive: true });
       writeFileSync(path.join(remote, currentTarget.contextPath), renderContextScaffold(currentTarget), 'utf8');
@@ -304,9 +304,9 @@ describe('workspace operations', () => {
     try {
       const central = fixtureManifest().projects.find(({ repository }) => repository === 'syllik/ai-workflow');
       const target = {
-        id: 'syllik/life-ops-bot',
-        repository: 'syllik/life-ops-bot',
-        localPath: 'personal/life-ops-bot',
+        id: 'syllik/sample-bot',
+        repository: 'syllik/sample-bot',
+        localPath: 'personal/sample-bot',
         group: 'personal',
         access: 'managed',
         status: 'active',
@@ -331,9 +331,9 @@ describe('workspace operations', () => {
     try {
       const central = fixtureManifest().projects.find(({ repository }) => repository === 'syllik/ai-workflow');
       const target = {
-        id: 'syllik/life-ops-bot',
-        repository: 'syllik/life-ops-bot',
-        localPath: 'personal/life-ops-bot',
+        id: 'syllik/sample-bot',
+        repository: 'syllik/sample-bot',
+        localPath: 'personal/sample-bot',
         group: 'personal',
         access: 'managed',
         status: 'onboarding',
@@ -357,9 +357,9 @@ describe('workspace operations', () => {
       try {
         const central = fixtureManifest().projects.find(({ repository }) => repository === 'syllik/ai-workflow');
         const target = {
-          id: 'syllik/life-ops-bot',
-          repository: 'syllik/life-ops-bot',
-          localPath: 'personal/life-ops-bot',
+          id: 'syllik/sample-bot',
+          repository: 'syllik/sample-bot',
+          localPath: 'personal/sample-bot',
           group: 'personal',
           access: 'managed',
           status: 'active',
@@ -396,9 +396,9 @@ describe('workspace operations', () => {
     try {
       const central = fixtureManifest().projects.find(({ repository }) => repository === 'syllik/ai-workflow');
       const baseTarget = {
-        id: 'syllik/life-ops-bot',
-        repository: 'syllik/life-ops-bot',
-        localPath: 'personal/life-ops-bot',
+        id: 'syllik/sample-bot',
+        repository: 'syllik/sample-bot',
+        localPath: 'personal/sample-bot',
         group: 'personal',
         access: 'managed',
         status: 'onboarding',
@@ -408,7 +408,7 @@ describe('workspace operations', () => {
       const currentTarget = { ...baseTarget, status: 'active' };
       const baseManifest = fixtureManifest({ projects: [central, baseTarget] });
       const currentManifest = fixtureManifest({ projects: [central, currentTarget] });
-      const remote = path.join(remoteRoot, 'life-ops-bot');
+      const remote = path.join(remoteRoot, 'sample-bot');
       initFixtureRepo(remote, `https://${currentTarget.repository}.git`, currentTarget.integrationBranch);
       mkdirSync(path.join(remote, '.ai'), { recursive: true });
       writeFileSync(path.join(remote, '.ai/context.md'), 'default context only\n', 'utf8');
@@ -436,9 +436,9 @@ describe('workspace operations', () => {
     try {
       const central = fixtureManifest().projects.find(({ repository }) => repository === 'syllik/ai-workflow');
       const baseTarget = {
-        id: 'syllik/life-ops-bot',
-        repository: 'syllik/life-ops-bot',
-        localPath: 'personal/life-ops-bot',
+        id: 'syllik/sample-bot',
+        repository: 'syllik/sample-bot',
+        localPath: 'personal/sample-bot',
         group: 'personal',
         access: 'managed',
         status: 'onboarding',
@@ -448,7 +448,7 @@ describe('workspace operations', () => {
       const currentTarget = { ...baseTarget, status: 'active' };
       const baseManifest = fixtureManifest({ projects: [central, baseTarget] });
       const currentManifest = fixtureManifest({ projects: [central, currentTarget] });
-      const remote = path.join(remoteRoot, 'life-ops-bot');
+      const remote = path.join(remoteRoot, 'sample-bot');
       initFixtureRepo(remote, `https://${currentTarget.repository}.git`, currentTarget.integrationBranch);
       mkdirSync(path.join(remote, '.ai'), { recursive: true });
       writeFileSync(path.join(remote, '.ai/decisions.md'), '# Decisions\n', 'utf8');
@@ -475,9 +475,9 @@ describe('workspace operations', () => {
     try {
       const central = fixtureManifest().projects.find(({ repository }) => repository === 'syllik/ai-workflow');
       const baseTarget = {
-        id: 'syllik/life-ops-bot',
-        repository: 'syllik/life-ops-bot',
-        localPath: 'personal/life-ops-bot',
+        id: 'syllik/sample-bot',
+        repository: 'syllik/sample-bot',
+        localPath: 'personal/sample-bot',
         group: 'personal',
         access: 'managed',
         status: 'onboarding',
@@ -487,7 +487,7 @@ describe('workspace operations', () => {
       const currentTarget = { ...baseTarget, status: 'active' };
       const baseManifest = fixtureManifest({ projects: [central, baseTarget] });
       const currentManifest = fixtureManifest({ projects: [central, currentTarget] });
-      const remote = path.join(remoteRoot, 'life-ops-bot');
+      const remote = path.join(remoteRoot, 'sample-bot');
       initFixtureRepo(remote, `https://${currentTarget.repository}.git`, currentTarget.integrationBranch);
       mkdirSync(path.join(remote, '.ai'), { recursive: true });
       writeFileSync(path.join(remote, currentTarget.contextPath), renderContextScaffold(currentTarget), 'utf8');
@@ -501,7 +501,7 @@ describe('workspace operations', () => {
         expectedRemote: () => remote
       });
 
-      assert.deepEqual(findings, [{ code: 'GENERATED_DRIFT', path: 'personal/life-ops-bot/.ai/decisions.md' }]);
+      assert.deepEqual(findings, [{ code: 'GENERATED_DRIFT', path: 'personal/sample-bot/.ai/decisions.md' }]);
     } finally {
       removeFixtureRoot(remoteRoot);
       removeFixtureRoot(root);
@@ -515,9 +515,9 @@ describe('workspace operations', () => {
       try {
         const central = fixtureManifest().projects.find(({ repository }) => repository === 'syllik/ai-workflow');
         const baseTarget = {
-          id: 'syllik/life-ops-bot',
-          repository: 'syllik/life-ops-bot',
-          localPath: 'personal/life-ops-bot',
+          id: 'syllik/sample-bot',
+          repository: 'syllik/sample-bot',
+          localPath: 'personal/sample-bot',
           group: 'personal',
           access: 'managed',
           status: 'onboarding',
@@ -527,7 +527,7 @@ describe('workspace operations', () => {
         const currentTarget = { ...baseTarget, status: 'active' };
         const baseManifest = fixtureManifest({ projects: [central, baseTarget] });
         const currentManifest = fixtureManifest({ projects: [central, currentTarget] });
-        const remote = path.join(remoteRoot, 'life-ops-bot');
+        const remote = path.join(remoteRoot, 'sample-bot');
         initFixtureRepo(remote, `https://${currentTarget.repository}.git`, currentTarget.integrationBranch);
         mkdirSync(path.join(remote, '.ai'), { recursive: true });
         writeFileSync(path.join(remote, currentTarget.contextPath), renderContextScaffold(currentTarget), 'utf8');
@@ -543,7 +543,7 @@ describe('workspace operations', () => {
           expectedRemote: () => remote
         });
 
-        assert.deepEqual(findings, [{ code, path: 'personal/life-ops-bot/CLAUDE.md' }]);
+        assert.deepEqual(findings, [{ code, path: 'personal/sample-bot/CLAUDE.md' }]);
       } finally {
         removeFixtureRoot(remoteRoot);
         removeFixtureRoot(root);
@@ -557,9 +557,9 @@ describe('workspace operations', () => {
     try {
       const central = fixtureManifest().projects.find(({ repository }) => repository === 'syllik/ai-workflow');
       const baseTarget = {
-        id: 'syllik/life-ops-bot',
-        repository: 'syllik/life-ops-bot',
-        localPath: 'personal/life-ops-bot',
+        id: 'syllik/sample-bot',
+        repository: 'syllik/sample-bot',
+        localPath: 'personal/sample-bot',
         group: 'personal',
         access: 'managed',
         status: 'onboarding',
@@ -569,7 +569,7 @@ describe('workspace operations', () => {
       const currentTarget = { ...baseTarget, status: 'active' };
       const baseManifest = fixtureManifest({ projects: [central, baseTarget] });
       const currentManifest = fixtureManifest({ projects: [central, currentTarget] });
-      const remote = path.join(remoteRoot, 'life-ops-bot');
+      const remote = path.join(remoteRoot, 'sample-bot');
       initFixtureRepo(remote, `https://${currentTarget.repository}.git`, currentTarget.integrationBranch);
       mkdirSync(path.join(remote, '.ai'), { recursive: true });
       writeFileSync(path.join(remote, currentTarget.contextPath), renderContextScaffold(currentTarget), 'utf8');
@@ -634,9 +634,9 @@ describe('workspace operations', () => {
     try {
       const central = fixtureManifest().projects.find(({ repository }) => repository === 'syllik/ai-workflow');
       const baseTarget = {
-        id: 'syllik/life-ops-bot',
-        repository: 'syllik/life-ops-bot',
-        localPath: 'personal/life-ops-bot',
+        id: 'syllik/sample-bot',
+        repository: 'syllik/sample-bot',
+        localPath: 'personal/sample-bot',
         group: 'personal',
         access: 'managed',
         status: 'onboarding',
@@ -646,7 +646,7 @@ describe('workspace operations', () => {
       const currentTarget = { ...baseTarget, status: 'active' };
       const baseManifest = fixtureManifest({ projects: [central, baseTarget] });
       const currentManifest = fixtureManifest({ projects: [central, currentTarget] });
-      const remote = path.join(remoteRoot, 'life-ops-bot');
+      const remote = path.join(remoteRoot, 'sample-bot');
       initFixtureRepo(remote, `https://${currentTarget.repository}.git`, currentTarget.integrationBranch);
       mkdirSync(path.join(remote, '.ai'), { recursive: true });
       writeFileSync(path.join(remote, currentTarget.contextPath), renderContextScaffold(currentTarget), 'utf8');
@@ -675,9 +675,9 @@ describe('workspace operations', () => {
     try {
       const central = fixtureManifest().projects.find(({ repository }) => repository === 'syllik/ai-workflow');
       const baseTarget = {
-        id: 'syllik/life-ops-bot',
-        repository: 'syllik/life-ops-bot',
-        localPath: 'personal/life-ops-bot',
+        id: 'syllik/sample-bot',
+        repository: 'syllik/sample-bot',
+        localPath: 'personal/sample-bot',
         group: 'personal',
         access: 'managed',
         status: 'onboarding',
@@ -687,7 +687,7 @@ describe('workspace operations', () => {
       const currentTarget = { ...baseTarget, status: 'active' };
       const baseManifest = fixtureManifest({ projects: [central, baseTarget] });
       const currentManifest = fixtureManifest({ projects: [central, currentTarget] });
-      const remote = path.join(remoteRoot, 'life-ops-bot');
+      const remote = path.join(remoteRoot, 'sample-bot');
       const outsideDecisions = path.join(outsideRoot, 'decisions.md');
       initFixtureRepo(remote, `https://${currentTarget.repository}.git`, currentTarget.integrationBranch);
       mkdirSync(path.join(remote, '.ai'), { recursive: true });
@@ -704,7 +704,7 @@ describe('workspace operations', () => {
         expectedRemote: () => remote
       });
 
-      assert.deepEqual(findings, [{ code: 'UNSAFE_PATH', path: 'personal/life-ops-bot/.ai/decisions.md' }]);
+      assert.deepEqual(findings, [{ code: 'UNSAFE_PATH', path: 'personal/sample-bot/.ai/decisions.md' }]);
     } finally {
       removeFixtureRoot(outsideRoot);
       removeFixtureRoot(remoteRoot);
@@ -718,9 +718,9 @@ describe('workspace operations', () => {
     try {
       const central = fixtureManifest().projects.find(({ repository }) => repository === 'syllik/ai-workflow');
       const baseTarget = {
-        id: 'syllik/life-ops-bot',
-        repository: 'syllik/life-ops-bot',
-        localPath: 'personal/life-ops-bot',
+        id: 'syllik/sample-bot',
+        repository: 'syllik/sample-bot',
+        localPath: 'personal/sample-bot',
         group: 'personal',
         access: 'managed',
         status: 'onboarding',
@@ -730,7 +730,7 @@ describe('workspace operations', () => {
       const currentTarget = { ...baseTarget, status: 'active' };
       const baseManifest = fixtureManifest({ projects: [central, baseTarget] });
       const currentManifest = fixtureManifest({ projects: [central, currentTarget] });
-      const remote = path.join(remoteRoot, 'life-ops-bot');
+      const remote = path.join(remoteRoot, 'sample-bot');
       initFixtureRepo(remote, `https://${currentTarget.repository}.git`, currentTarget.integrationBranch);
       mkdirSync(path.join(remote, '.ai'), { recursive: true });
       writeFileSync(path.join(remote, currentTarget.contextPath), 'x'.repeat(100000), 'utf8');
@@ -837,9 +837,9 @@ describe('workspace operations', () => {
     try {
       const central = fixtureManifest().projects.find(({ repository }) => repository === 'syllik/ai-workflow');
       const target = {
-        id: 'syllik/life-ops-bot',
-        repository: 'syllik/life-ops-bot',
-        localPath: 'personal/life-ops-bot',
+        id: 'syllik/sample-bot',
+        repository: 'syllik/sample-bot',
+        localPath: 'personal/sample-bot',
         group: 'personal',
         access: 'managed',
         status: 'active',
@@ -848,7 +848,7 @@ describe('workspace operations', () => {
       };
       const baseManifest = fixtureManifest({ projects: [central, target] });
       const currentManifest = fixtureManifest({
-        projects: [central, { ...target, contextDependencies: [{ repository: 'syllik/life-ops', integrationBranch: 'master', access: 'read-only' }] }]
+        projects: [central, { ...target, contextDependencies: [{ repository: 'syllik/sample', integrationBranch: 'master', access: 'read-only' }] }]
       });
       let cloneCount = 0;
 
@@ -871,9 +871,9 @@ describe('workspace operations', () => {
     try {
       const central = fixtureManifest().projects.find(({ repository }) => repository === 'syllik/ai-workflow');
       const target = {
-        id: 'syllik/life-ops-bot',
-        repository: 'syllik/life-ops-bot',
-        localPath: 'personal/life-ops-bot',
+        id: 'syllik/sample-bot',
+        repository: 'syllik/sample-bot',
+        localPath: 'personal/sample-bot',
         group: 'personal',
         access: 'managed',
         status: 'active',
@@ -903,9 +903,9 @@ describe('workspace operations', () => {
     try {
       const central = fixtureManifest().projects.find(({ repository }) => repository === 'syllik/ai-workflow');
       const target = {
-        id: 'syllik/life-ops-bot',
-        repository: 'syllik/life-ops-bot',
-        localPath: 'personal/life-ops-bot',
+        id: 'syllik/sample-bot',
+        repository: 'syllik/sample-bot',
+        localPath: 'personal/sample-bot',
         group: 'personal',
         access: 'managed',
         status: 'active',
@@ -914,7 +914,7 @@ describe('workspace operations', () => {
       };
       const manifest = fixtureManifest({ projects: [central, target] });
       const { manifestPath } = initCentralManifestRepo(root, manifest);
-      const source = path.join(remoteRoot, 'life-ops-bot');
+      const source = path.join(remoteRoot, 'sample-bot');
       initFixtureRepo(source, `https://${target.repository}.git`, target.integrationBranch);
 
       const before = checkGeneratedFiles(root, manifest, manifestPath);

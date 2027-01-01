@@ -295,13 +295,13 @@ const e2eFiles = [
   { kind: 'policy', repository: 'syllik/ai-workflow', path: 'global/documentation.md', content: '# documentation\n' },
   { kind: 'policy', repository: 'syllik/ai-workflow', path: 'workspace.yaml', content: [
     'schemaVersion: 2', 'projects:',
-    '  - id: syllik/life-ops-bot', '    repository: syllik/life-ops-bot', '    access: managed', '    status: active', ''
+    '  - id: syllik/sample-bot', '    repository: syllik/sample-bot', '    access: managed', '    status: active', ''
   ].join('\n') },
   { kind: 'policy', repository: 'syllik/ai-workflow', path: 'projects/index.md', content: '# projects\n' },
   { kind: 'policy', repository: 'syllik/ai-workflow', path: 'global/workflow.md', content: '# roles\n' },
   { kind: 'role', repository: 'syllik/ai-workflow', path: 'global/executor.md', content: '# executor\n' },
-  { kind: 'target', repository: 'syllik/life-ops-bot', path: 'AGENTS.md', content: '# rules\n' },
-  { kind: 'target', repository: 'syllik/life-ops-bot', path: '.ai/context.md', content: '# context\nBOT-001 must stay fail-closed.\n' }
+  { kind: 'target', repository: 'syllik/sample-bot', path: 'AGENTS.md', content: '# rules\n' },
+  { kind: 'target', repository: 'syllik/sample-bot', path: '.ai/context.md', content: '# context\nBOT-001 must stay fail-closed.\n' }
 ].map(file => ({ ...file, revisionSha: ['policy', 'role'].includes(file.kind) ? e2ePolicySha : e2eHeadSha }));
 const blobOf = content => createHash('sha1').update(`blob ${Buffer.byteLength(content)}\0${content}`).digest('hex');
 const e2eLoader = source => {
@@ -310,7 +310,7 @@ const e2eLoader = source => {
   return { content: file.content, blobSha: blobOf(file.content) };
 };
 const e2eHandoffBase = {
-  contractVersion: 2, taskId: 'syllik/life-ops-bot#1', repository: 'syllik/life-ops-bot',
+  contractVersion: 2, taskId: 'syllik/sample-bot#1', repository: 'syllik/sample-bot',
   taskBranch: 'feat/bot-1', integrationBranch: 'master', requiredCiChecks: ['verify'], role: 'executor',
   policySha: e2ePolicySha, baseSha: e2eBaseSha, headSha: e2eHeadSha, contextPolicyVersion: 2,
   approval: { reference: 'owner-approval', allowedPaths: ['src/**'], publication: 'allowed', maxCorrectionBatches: 2, documentationDelta: 'none', documentationDeltaReason: 'internal-only' }

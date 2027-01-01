@@ -11,13 +11,10 @@ Generated from `workspace.yaml`. Active managed projects route to context on the
 | syllik/ai-workflow | workflows/ai | managed | active | master | [.ai/context.md](https://github.com/syllik/ai-workflow/blob/master/.ai/context.md) | — |
 | syllik/deep-dark-factory | infrastructure/ai | managed | active | master | [.ai/context.md](https://github.com/syllik/deep-dark-factory/blob/master/.ai/context.md) | — |
 | syllik/gpg-signed-commits | guides/git | managed | active | main | [.ai/context.md](https://github.com/syllik/gpg-signed-commits/blob/main/.ai/context.md) | — |
-| syllik/life-ops | personal | managed | active | master | [.ai/context.md](https://github.com/syllik/life-ops/blob/master/.ai/context.md) | — |
 | syllik/syllik | profile | managed | active | master | [.ai/context.md](https://github.com/syllik/syllik/blob/master/.ai/context.md) | — |
 | syllik/syllik.dev | profile | managed | active | master | [.ai/context.md](https://github.com/syllik/syllik.dev/blob/master/.ai/context.md) | — |
 | syllik/the-library-we-built | profile | managed | active | master | [.ai/context.md](https://github.com/syllik/the-library-we-built/blob/master/.ai/context.md) | — |
-| syllik/translation-core | products | managed | onboarding | master | [onboarding source](https://github.com/syllik/translation-core/tree/master) | — |
 | syllik/youtube-metadata-translator | tools/content | managed | active | main | [.ai/context.md](https://github.com/syllik/youtube-metadata-translator/blob/main/.ai/context.md) | — |
-| syllik/Zero-Touch-DCA | products | managed | active | master | [.ai/context.md](https://github.com/syllik/Zero-Touch-DCA/blob/master/.ai/context.md) | — |
 
 ## Audited Git lifecycle
 
@@ -34,4 +31,3 @@ Only repositories listed below were audited for this policy task. Other workspac
 | syllik/ai-workflow | none | canonical | master | master | — | — |
 | syllik/deep-dark-factory | none | canonical | master | master | — | — |
 | syllik/syllik | none | canonical | master | master | — | — |
-| syllik/Zero-Touch-DCA | none | canonical | master | master | — | — |

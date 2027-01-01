@@ -40,7 +40,6 @@ jobs:
           private-key: ${{ secrets.WORKSPACE_READ_APP_PRIVATE_KEY }}
           owner: syllik
           repositories: |
-            Zero-Touch-DCA
             syllik.dev
           permission-contents: read
       - name: Configure Git credentials for private activation
