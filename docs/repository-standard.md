@@ -17,7 +17,8 @@ on its GitHub page. Topics are in `standard.yaml`, not set by hand.
 
 ## README
 
-English. A translation is a file of its own, such as `README.ru.md`, with a line of language links at the top of each.
+English. A translation is a file of its own, such as `README.ru.md`, with a line of language links at the top of each. `syllik/ai-workflow` itself is
+English only.
 Parts, in this order; leave out a part that makes no sense for the project.
 
 1. Name and one phrase: what it is and which problem it solves.

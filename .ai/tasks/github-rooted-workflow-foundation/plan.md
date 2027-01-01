@@ -1,12 +1,12 @@
 # GitHub-rooted Workflow Foundation — Implementation Plan
 
-> **Для Luna xhigh:** выполнять задачи последовательно и без subagents. Этот файл предназначен для быстрого human review; исполняемые требования находятся в `prompt.md`.
+> **For Luna xhigh:** perform the tasks sequentially and without subagents. This file is meant for a quick human review; the executable requirements are in `prompt.md`.
 
-**Цель:** создать в `syllik/ai-workflow` декларативную foundation: manifest, token budgets, безопасный generator/validator, новый bootstrap и локальный `.ai` contract.
+**Goal:** create in `syllik/ai-workflow` a declarative foundation: manifest, token budgets, safe generator/validator, new bootstrap and local `.ai` contract.
 
-**Архитектура:** `workspace.yaml` является единственным intended workspace mapping. Небольшой Node.js CLI загружает и проверяет manifest, строит deterministic Markdown/routing blocks, планирует безопасные локальные операции и применяет только clone/scaffold/update внутри managed regions. Project facts остаются в target repositories.
+**Architecture:** `workspace.yaml` is the only intended workspace mapping. A small Node.js CLI loads and checks the manifest, builds deterministic Markdown/routing blocks, plans safe local operations and applies only clone/scaffold/update inside managed regions. Project facts stay in the target repositories.
 
-**Tech Stack:** Node.js 22.23.2, ESM, `node:test`, пакет `yaml`, Markdown, YAML.
+**Tech Stack:** Node.js 22.23.2, ESM, `node:test`, the `yaml` package, Markdown, YAML.
 
 **Spec:** `.ai/tasks/github-rooted-agent-architecture/plan.md`
 
@@ -15,48 +15,48 @@
 - Target repository: `syllik/ai-workflow`.
 - Base branch: `master`; approved base SHA: `1c2d4831ff84aea7a4d63135dc2c2ff4952e4c46`.
 - Authorized branch: `task/github-rooted-agent-architecture`.
-- Не изменять другие repositories в Phase 1A.
-- Не запускать реальный `workspace apply` против `~/Desktop/WORK`.
-- Backend остаётся `read-only`; Tangem и остальные excluded repositories отсутствуют в manifest.
-- Не удалять старое `projects/` в этой phase: пометить его как legacy и перестать загружать.
-- Не хранить личную память, conversation dumps, secrets или credentials.
-- Не использовать subagents.
-- Не merge, не включать auto-merge и не push в `master`.
-- Каждый implementation step начинается с failing test и заканчивается проверкой.
-- Все executable agent files пишутся по-английски; этот plan остаётся по-русски.
-- Hard budgets из spec обязательны и измеряются как UTF-8 bytes.
+- Do not change other repositories in Phase 1A.
+- Do not run a real `workspace apply` against `~/Desktop/WORK`.
+- Backend stays `read-only`; Tangem and the other excluded repositories are absent from the manifest.
+- Do not delete the old `projects/` in this phase: mark it as legacy and stop loading it.
+- Do not store personal memory, conversation dumps, secrets or credentials.
+- Do not use subagents.
+- Do not merge, do not enable auto-merge and do not push to `master`.
+- Each implementation step starts with a failing test and ends with a check.
+- All executable agent files are written in English; this plan stays in Russian.
+- Hard budgets from the spec are mandatory and are measured in UTF-8 bytes.
 
-## Карта файлов
+## File map
 
-Создать:
+Create:
 
-- `workspace.yaml` — schema version, canonical root, budgets и восемь allowlisted projects.
-- `package.json`, `package-lock.json` — Node 22.23.2 и воспроизводимые scripts.
+- `workspace.yaml` — schema version, canonical root, budgets and eight allowlisted projects.
+- `package.json`, `package-lock.json` — Node 22.23.2 and reproducible scripts.
 - `scripts/workspace/manifest.mjs` — parse/normalize/schema validation.
 - `scripts/workspace/budgets.mjs` — deterministic UTF-8 byte checks.
-- `scripts/workspace/render.mjs` — pure render functions для project index и managed blocks.
-- `scripts/workspace/operations.mjs` — safe plan и apply operations.
+- `scripts/workspace/render.mjs` — pure render functions for the project index and managed blocks.
+- `scripts/workspace/operations.mjs` — safe plan and apply operations.
 - `scripts/workspace/cli.mjs` — `check|plan|apply` command boundary.
-- `test/fixtures/workspace/` — isolated repositories и collision fixtures.
+- `test/fixtures/workspace/` — isolated repositories and collision fixtures.
 - `test/manifest.test.mjs`, `budgets.test.mjs`, `render.test.mjs`, `operations.test.mjs`, `cli.test.mjs`.
 - `global/core.md`, `global/architect.md`, `global/executor.md`.
 - `projects/README.md` — legacy boundary.
 - `.ai/context.md`, `.ai/decisions.md`.
 - Pre-existing inputs: `.ai/tasks/github-rooted-workflow-foundation/{prompt,state}.md`.
 
-Изменить:
+Change:
 
-- `FLOW.md` — GitHub-only lazy-loading bootstrap не более 2 KB.
-- `AGENTS.md` — compact managed routing block плюс local repository rules.
-- `README.md` — актуальная структура и команды.
+- `FLOW.md` — GitHub-only lazy-loading bootstrap of no more than 2 KB.
+- `AGENTS.md` — compact managed routing block plus local repository rules.
+- `README.md` — current structure and commands.
 - `projects/index.md` — generated compact route/status index.
-- `.gitignore` — только реальные local/generated artifacts, без игнорирования canonical files.
+- `.gitignore` — only real local/generated artifacts, without ignoring canonical files.
 
-`global/context.md` и `global/workflow.md` сократить до migration pointers без копии workflow.
+Shorten `global/context.md` and `global/workflow.md` to migration pointers without a copy of the workflow.
 
 ---
 
-### Task 1: Node foundation и canonical manifest
+### Task 1: Node foundation and canonical manifest
 
 **Files:**
 
@@ -72,9 +72,9 @@
 - Produces: `validateManifest(value): WorkspaceManifest`
 - Produces normalized projects with `id`, `repository`, `localPath`, `group`, `access`, `status`, `contextPath`.
 
-- [ ] **Step 1: добавить failing schema tests**
+- [ ] **Step 1: add failing schema tests**
 
-Покрыть valid manifest и rejection для duplicates, unsafe paths, unknown fields, invalid access/status и `read-only` с `contextPath`.
+Cover a valid manifest and rejection for duplicates, unsafe paths, unknown fields, invalid access/status and `read-only` with `contextPath`.
 
 ```js
 test("rejects a managed active project without contextPath", () => {
@@ -89,22 +89,22 @@ test("rejects duplicate normalized local paths", () => {
 });
 ```
 
-- [ ] **Step 2: подтвердить RED**
+- [ ] **Step 2: confirm RED**
 
-Run: `node --test test/manifest.test.mjs`  
-Expected: FAIL, потому что module/functions отсутствуют.
+Run: `node --test test/manifest.test.mjs`\
+Expected: FAIL, because the module/functions are absent.
 
-- [ ] **Step 3: создать minimal package и parser**
+- [ ] **Step 3: create a minimal package and parser**
 
-Использовать ESM, Node `22.23.2`, `node:test` и exact locked `yaml`. Reject unknown keys и unsafe/non-POSIX relative paths.
+Use ESM, Node `22.23.2`, `node:test` and exact locked `yaml`. Reject unknown keys and unsafe/non-POSIX relative paths.
 
-- [ ] **Step 4: заполнить manifest**
+- [ ] **Step 4: fill in the manifest**
 
-Включить семь `managed` repositories и backend `read-only`. Только `ai-workflow` получает `status: active` в Phase 1A; остальные writable projects — `onboarding`; backend — `active/read-only`. Не включать Tangem или `syllik.github.io`.
+Include seven `managed` repositories and backend `read-only`. Only `ai-workflow` gets `status: active` in Phase 1A; the other writable projects — `onboarding`; backend — `active/read-only`. Do not include Tangem or `syllik.github.io`.
 
-- [ ] **Step 5: подтвердить GREEN**
+- [ ] **Step 5: confirm GREEN**
 
-Run: `npm test -- --test-name-pattern="manifest"`  
+Run: `npm test -- --test-name-pattern="manifest"`\
 Expected: PASS.
 
 - [ ] **Step 6: commit**
@@ -129,9 +129,9 @@ git commit -m "feat: add canonical workspace manifest"
 - Produces: `checkBudget({kind, path, content}, budgets): BudgetFinding | null`
 - Produces stable findings sorted by repository/path.
 
-- [ ] **Step 1: добавить failing byte-limit tests**
+- [ ] **Step 1: add failing byte-limit tests**
 
-Покрыть UTF-8, exact/over boundary и unknown artifact kind.
+Cover UTF-8, exact/over boundary and unknown artifact kind.
 
 ```js
 test("blocks content one byte over the configured limit", () => {
@@ -142,18 +142,18 @@ test("blocks content one byte over the configured limit", () => {
 });
 ```
 
-- [ ] **Step 2: подтвердить RED**
+- [ ] **Step 2: confirm RED**
 
-Run: `node --test test/budgets.test.mjs`  
+Run: `node --test test/budgets.test.mjs`\
 Expected: FAIL.
 
-- [ ] **Step 3: реализовать deterministic checks**
+- [ ] **Step 3: implement deterministic checks**
 
-Использовать `Buffer.byteLength(content, "utf8")`. Limits задаются bytes: `AI.md=1024`, `FLOW.md=2048`, global role `6144`, managed AGENTS block `1024`, context `8192`, decision `4096`, prompt `8192`, state `2048`, result `4096`, plan `16384`.
+Use `Buffer.byteLength(content, "utf8")`. Limits are set in bytes: `AI.md=1024`, `FLOW.md=2048`, global role `6144`, managed AGENTS block `1024`, context `8192`, decision `4096`, prompt `8192`, state `2048`, result `4096`, plan `16384`.
 
-- [ ] **Step 4: подтвердить GREEN**
+- [ ] **Step 4: confirm GREEN**
 
-Run: `node --test test/budgets.test.mjs`  
+Run: `node --test test/budgets.test.mjs`\
 Expected: PASS.
 
 - [ ] **Step 5: commit**
@@ -177,29 +177,29 @@ git commit -m "feat: enforce AI context budgets"
 - Produces: `renderProfileNavigation(manifest): string`
 - Produces: `renderAgentsBlock(project): string`
 - Produces: `replaceManagedBlock(source, marker, rendered): string`
-- Managed markers: `<!-- ai-workflow:<name>:start -->` и `<!-- ai-workflow:<name>:end -->`.
+- Managed markers: `<!-- ai-workflow:<name>:start -->` and `<!-- ai-workflow:<name>:end -->`.
 
-- [ ] **Step 1: добавить failing renderer tests**
+- [ ] **Step 1: add failing renderer tests**
 
-Проверить stable order, labels, canonical links, final LF, idempotency и malformed/duplicate markers.
+Check stable order, labels, canonical links, final LF, idempotency and malformed/duplicate markers.
 
-- [ ] **Step 2: подтвердить RED**
+- [ ] **Step 2: confirm RED**
 
-Run: `node --test test/render.test.mjs`  
+Run: `node --test test/render.test.mjs`\
 Expected: FAIL.
 
-- [ ] **Step 3: реализовать pure renderers**
+- [ ] **Step 3: implement pure renderers**
 
-Renderer остаётся pure. `replaceManagedBlock` меняет только единственную valid marker pair; отсутствие markers планирует insert, malformed markers блокируют.
+The renderer stays pure. `replaceManagedBlock` changes only the single valid marker pair; absence of markers plans an insert, malformed markers block.
 
-- [ ] **Step 4: сгенерировать новый project index**
+- [ ] **Step 4: generate the new project index**
 
-Index ссылается на target `.ai/context.md`, показывает `managed/read-only` и `onboarding/active`. Legacy contexts не входят в reading route.
+The index links to the target `.ai/context.md`, shows `managed/read-only` and `onboarding/active`. Legacy contexts are not part of the reading route.
 
-- [ ] **Step 5: подтвердить GREEN и no drift**
+- [ ] **Step 5: confirm GREEN and no drift**
 
-Run: `node --test test/render.test.mjs`  
-Run: `node scripts/workspace/cli.mjs check --manifest-only` после Task 5.  
+Run: `node --test test/render.test.mjs`\
+Run: `node scripts/workspace/cli.mjs check --manifest-only` after Task 5.\
 Expected: tests PASS; generated index exact.
 
 - [ ] **Step 6: commit**
@@ -226,9 +226,9 @@ git commit -m "feat: render workspace routes deterministically"
 - Operation kinds limited to `clone`, `create-file`, `replace-managed-block`.
 - Exit codes: `0` success/no drift, `1` validation or drift, `2` blocked unsafe state.
 
-- [ ] **Step 1: добавить failing safety tests**
+- [ ] **Step 1: add failing safety tests**
 
-Покрыть clone/no-op, wrong remote, collision, dirty/multi-worktree, path escape, read-only, populated context, bad markers и idempotency.
+Cover clone/no-op, wrong remote, collision, dirty/multi-worktree, path escape, read-only, populated context, bad markers and idempotency.
 
 ```js
 test("never creates operations for a read-only project", async () => {
@@ -241,20 +241,20 @@ test("blocks a destination with the wrong origin", async () => {
 });
 ```
 
-- [ ] **Step 2: подтвердить RED**
+- [ ] **Step 2: confirm RED**
 
-Run: `node --test test/operations.test.mjs test/cli.test.mjs`  
+Run: `node --test test/operations.test.mjs test/cli.test.mjs`\
 Expected: FAIL.
 
-- [ ] **Step 3: реализовать planner**
+- [ ] **Step 3: implement the planner**
 
-Перед mutation проверить canonical-root containment, destination, `.git`, origin, clean status и worktrees. Не планировать move/delete/reset/clean/stash.
+Before a mutation, check canonical-root containment, destination, `.git`, origin, clean status and worktrees. Do not plan move/delete/reset/clean/stash.
 
-- [ ] **Step 4: реализовать apply**
+- [ ] **Step 4: implement apply**
 
-Apply принимает только typed operations, повторяет preconditions перед mutation и safe-stops при drift. Файлы создаются только при отсутствии; updates ограничены managed markers.
+Apply accepts only typed operations, repeats the preconditions before a mutation and safe-stops on drift. Files are created only when absent; updates are limited to managed markers.
 
-- [ ] **Step 5: реализовать CLI**
+- [ ] **Step 5: implement the CLI**
 
 ```text
 node scripts/workspace/cli.mjs check [--root <path>] [--manifest-only]
@@ -262,11 +262,11 @@ node scripts/workspace/cli.mjs plan --root <path>
 node scripts/workspace/cli.mjs apply --root <path>
 ```
 
-Не принимать implicit `~` expansion внутри Node: shell передаёт resolved path либо CLI использует `os.homedir()` только для canonical configured root.
+Do not accept implicit `~` expansion inside Node: the shell passes a resolved path, or the CLI uses `os.homedir()` only for the canonical configured root.
 
-- [ ] **Step 6: подтвердить GREEN и idempotency**
+- [ ] **Step 6: confirm GREEN and idempotency**
 
-Run: `node --test test/operations.test.mjs test/cli.test.mjs`  
+Run: `node --test test/operations.test.mjs test/cli.test.mjs`\
 Expected: PASS; second apply fixture reports zero operations.
 
 - [ ] **Step 7: commit**
@@ -276,7 +276,7 @@ git add scripts/workspace/operations.mjs scripts/workspace/cli.mjs test/operatio
 git commit -m "feat: add safe workspace plan and apply"
 ```
 
-### Task 5: GitHub-only workflow documents и local contract
+### Task 5: GitHub-only workflow documents and local contract
 
 **Files:**
 
@@ -297,38 +297,38 @@ git commit -m "feat: add safe workspace plan and apply"
 
 **Interfaces:**
 
-- `FLOW.md` задаёт exact Sol reading order.
-- `global/core.md` хранит invariant policy.
-- `global/architect.md` хранит risk classification и handoff rules.
-- `global/executor.md` является source для compact Luna execution contract.
-- Root `AGENTS.md` содержит один managed routing block и local repository rules.
+- `FLOW.md` sets the exact Sol reading order.
+- `global/core.md` stores the invariant policy.
+- `global/architect.md` stores risk classification and handoff rules.
+- `global/executor.md` is the source for the compact Luna execution contract.
+- Root `AGENTS.md` contains one managed routing block and local repository rules.
 
-- [ ] **Step 1: расширить failing tests на реальные canonical files**
+- [ ] **Step 1: extend the failing tests to the real canonical files**
 
-Tests читают repository files, проверяют hard budgets, отсутствие forbidden memory wording, отсутствие duplicate active workflow blocks и exact generated index.
+Tests read repository files, check hard budgets, absence of forbidden memory wording, absence of duplicate active workflow blocks and the exact generated index.
 
-- [ ] **Step 2: подтвердить RED**
+- [ ] **Step 2: confirm RED**
 
-Run: `npm test`  
-Expected: FAIL до rewrite canonical files.
+Run: `npm test`\
+Expected: FAIL until the canonical files are rewritten.
 
-- [ ] **Step 3: написать compact English agent documents**
+- [ ] **Step 3: write compact English agent documents**
 
-Сохранить без дублирования: GitHub source of truth, no memory/subagents, explicit match, read-only, risk classes, immutable handoff, bounded failure, no merge/auto-merge.
+Keep without duplication: GitHub source of truth, no memory/subagents, explicit match, read-only, risk classes, immutable handoff, bounded failure, no merge/auto-merge.
 
-- [ ] **Step 4: сделать legacy boundary явной**
+- [ ] **Step 4: make the legacy boundary explicit**
 
-Пометить старые central contexts как migration-only вне reading order; оставить короткие compatibility pointers. Ничего не удалять.
+Mark the old central contexts as migration-only, outside the reading order; leave short compatibility pointers. Delete nothing.
 
-- [ ] **Step 5: обновить local AI contract**
+- [ ] **Step 5: update the local AI contract**
 
-`.ai/context.md` фиксирует repository purpose, Node commands, `master` PR target и local completion gate `npm run verify`. `.ai/decisions.md` содержит только durable foundation decisions.
+`.ai/context.md` records the repository purpose, Node commands, the `master` PR target and the local completion gate `npm run verify`. `.ai/decisions.md` contains only durable foundation decisions.
 
-- [ ] **Step 6: подтвердить GREEN и budgets**
+- [ ] **Step 6: confirm GREEN and budgets**
 
-Run: `npm test`  
-Run: `node scripts/workspace/cli.mjs check --manifest-only`  
-Expected: PASS; каждый canonical artifact укладывается в limit.
+Run: `npm test`\
+Run: `node scripts/workspace/cli.mjs check --manifest-only`\
+Expected: PASS; each canonical artifact fits within its limit.
 
 - [ ] **Step 7: commit**
 
@@ -337,7 +337,7 @@ git add FLOW.md AGENTS.md README.md .gitignore global projects .ai/context.md .a
 git commit -m "docs: establish GitHub-only agent routing"
 ```
 
-### Task 6: Completion gate и bounded review
+### Task 6: Completion gate and bounded review
 
 **Files:**
 
@@ -345,11 +345,11 @@ git commit -m "docs: establish GitHub-only agent routing"
 - Modify: `.ai/tasks/github-rooted-workflow-foundation/state.md`
 - Create after completion: `.ai/tasks/github-rooted-workflow-foundation/result.md`
 
-- [ ] **Step 1: определить full gate**
+- [ ] **Step 1: define the full gate**
 
-`npm run verify` последовательно выполняет tests, manifest-only validation, generated drift check и `git diff --check`.
+`npm run verify` runs, in sequence, tests, manifest-only validation, generated drift check and `git diff --check`.
 
-- [ ] **Step 2: запустить targeted и full verification**
+- [ ] **Step 2: run targeted and full verification**
 
 ```bash
 npm test
@@ -357,17 +357,17 @@ node scripts/workspace/cli.mjs check --manifest-only
 npm run verify
 ```
 
-Expected: все команды exit 0. Не запускать реальный `apply` на `~/Desktop/WORK`.
+Expected: all commands exit 0. Do not run a real `apply` on `~/Desktop/WORK`.
 
-- [ ] **Step 3: проверить полный task-owned diff**
+- [ ] **Step 3: check the full task-owned diff**
 
-Review batches: schema/budgets; render/markers; filesystem safety; reading order; exclusions. Затем cross-file pass `workspace.yaml → CLI → index → FLOW.md → AGENTS.md`.
+Review batches: schema/budgets; render/markers; filesystem safety; reading order; exclusions. Then a cross-file pass `workspace.yaml → CLI → index → FLOW.md → AGENTS.md`.
 
-- [ ] **Step 4: обновить state/result**
+- [ ] **Step 4: update state/result**
 
-`state.md` должен заменить initial state финальным `READY_FOR_HUMAN_MERGE`. `result.md` перечисляет changes, exact checks и remaining issues без raw logs.
+`state.md` must replace the initial state with the final `READY_FOR_HUMAN_MERGE`. `result.md` lists changes, exact checks and remaining issues without raw logs.
 
-- [ ] **Step 5: final commit и push**
+- [ ] **Step 5: final commit and push**
 
 ```bash
 git add package.json package-lock.json .ai/tasks/github-rooted-workflow-foundation
@@ -375,8 +375,8 @@ git commit -m "chore: finalize workflow foundation"
 git push -u origin task/github-rooted-agent-architecture
 ```
 
-Если после предыдущего commit нет изменений, не создавать empty commit.
+If there are no changes after the previous commit, do not create an empty commit.
 
-- [ ] **Step 6: открыть PR**
+- [ ] **Step 6: open a PR**
 
-Создать или обновить PR из `task/github-rooted-agent-architecture` в `master`. Проверить required CI. Не merge и не включать auto-merge. Финальный статус: `READY_FOR_HUMAN_MERGE`.
+Create or update a PR from `task/github-rooted-agent-architecture` into `master`. Check the required CI. Do not merge and do not enable auto-merge. Final status: `READY_FOR_HUMAN_MERGE`.

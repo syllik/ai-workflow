@@ -1,42 +1,42 @@
-# Коррекция 3 GitHub-rooted workflow foundation
+# Correction 3 of the GitHub-rooted workflow foundation
 
-**Статус:** утверждено пользователем  
-**Дата:** 2026-09-04  
-**Repository:** `syllik/ai-workflow`  
-**Branch:** `task/github-rooted-agent-architecture`  
-**PR:** #4  
-**Исходный head:** `fcbe029223b0e77d60b1c92918ff99c4170b0958`
+**Status:** approved by the user\
+**Date:** 2026-09-04\
+**Repository:** `syllik/ai-workflow`\
+**Branch:** `task/github-rooted-agent-architecture`\
+**PR:** #4\
+**Initial head:** `fcbe029223b0e77d60b1c92918ff99c4170b0958`
 
-## Цель
+## Goal
 
-Закрыть пять оставшихся проблем безопасности и контракта Phase 1A без расширения архитектуры.
+Close the five remaining Phase 1A safety and contract problems without expanding the architecture.
 
-## Исправления
+## Fixes
 
-1. **Чистое рабочее дерево.** Начальный `plan/apply` блокируется при любых tracked или untracked изменениях, включая `AGENTS.md`, `.ai/context.md` и `.ai/decisions.md`. Временно разрешать можно только файлы, созданные текущим apply-процессом, с точными путями и fingerprint; пользовательские файлы нельзя принимать за generated.
-2. **Symlink containment.** Запретить symlink в любом сегменте пути между workspace root и repository/artifact. Для существующих и отсутствующих targets проверять real path ближайшего существующего ancestor. Повторять проверку непосредственно перед clone/create/replace. Ни чтение, ни запись не должны выходить за root.
-3. **Generated drift.** Перегенерировать routing block в текущем `AGENTS.md` с абсолютными GitHub URLs. `npm run verify`, запущенный из checkout `ai-workflow`, должен обнаруживать stale или отсутствующий central managed block, даже когда canonical workspace root не передан.
-4. **English agent contract.** Удалить оставшуюся рекомендацию Luna использовать `approved plan`. Перевести reusable agent prompts/templates в `prompts/` и `templates/` на английский. Русский разрешён только в human `plan.md` и пользовательском README; Luna никогда не читает plan.
-5. **Context budget invariant.** Для managed repository разрешён только `contextPath: .ai/context.md`. Любой другой путь отклоняется manifest validation, поэтому лимит 8 KB нельзя обойти.
+1. **Clean working tree.** The initial `plan/apply` is blocked on any tracked or untracked changes, including `AGENTS.md`, `.ai/context.md` and `.ai/decisions.md`. Only files created by the current apply process may be temporarily allowed, with exact paths and fingerprint; user files must not be accepted as generated.
+2. **Symlink containment.** Forbid a symlink in any path segment between the workspace root and the repository/artifact. For existing and absent targets, check the real path of the nearest existing ancestor. Repeat the check immediately before clone/create/replace. Neither reading nor writing may go outside the root.
+3. **Generated drift.** Regenerate the routing block in the current `AGENTS.md` with absolute GitHub URLs. `npm run verify`, run from the `ai-workflow` checkout, must detect a stale or missing central managed block even when no canonical workspace root is passed.
+4. **English agent contract.** Remove the remaining recommendation for Luna to use an `approved plan`. Translate reusable agent prompts/templates in `prompts/` and `templates/` to English. Russian is allowed only in the human `plan.md` and the user README; Luna never reads the plan.
+5. **Context budget invariant.** For a managed repository only `contextPath: .ai/context.md` is allowed. Any other path is rejected by manifest validation, so the 8 KB limit cannot be bypassed.
 
-## Проверки
+## Checks
 
-- untracked contract-файл до запуска даёт `DIRTY_REPOSITORY`, ноль операций и не изменяется;
-- generated artifacts текущего apply разрешаются только по exact path/hash, после чего однопроходный apply по-прежнему сходится;
-- intermediate symlink наружу блокирует clone и file operations, а outside directory остаётся без изменений;
-- checked-in `AGENTS.md` совпадает с renderer, а намеренный stale block ломает `workspace check`;
-- executable prompts/templates не содержат кириллицу и положительные инструкции читать human plan;
-- custom managed context path невалиден; стандартный oversized context даёт `BUDGET_EXCEEDED`;
-- прежние 41 тест и новые regression tests проходят.
+- an untracked contract file before the run gives `DIRTY_REPOSITORY`, zero operations and is not changed;
+- generated artifacts of the current apply are allowed only by exact path/hash, after which the single-pass apply still converges;
+- an intermediate symlink pointing outside blocks clone and file operations, and the outside directory stays unchanged;
+- the checked-in `AGENTS.md` matches the renderer, and a deliberate stale block breaks `workspace check`;
+- executable prompts/templates contain no Cyrillic and no positive instructions to read the human plan;
+- a custom managed context path is invalid; a standard oversized context gives `BUDGET_EXCEEDED`;
+- the previous 41 tests and the new regression tests pass.
 
-## Ограничения
+## Constraints
 
-- Не менять dependencies, project list или утверждённую архитектуру.
-- Не запускать настоящий apply против `/Users/mihaildovgun/Desktop/WORK`.
-- Не изменять другие repositories; backend строго read-only.
-- Использовать ту же ветку и PR №4.
-- Correction 2 state/result пометить superseded.
-- Не использовать subagents, reset, rebase, stash, force-push, merge или auto-merge.
-- После focused tests выполнить `npm test`, `npm run verify`, `git diff --check` и полный diff review.
+- Do not change dependencies, the project list or the approved architecture.
+- Do not run a real apply against `/Users/mihaildovgun/Desktop/WORK`.
+- Do not change other repositories; backend strictly read-only.
+- Use the same branch and PR #4.
+- Mark Correction 2 state/result superseded.
+- Do not use subagents, reset, rebase, stash, force-push, merge or auto-merge.
+- After focused tests run `npm test`, `npm run verify`, `git diff --check` and a full diff review.
 
-После публикации Luna останавливается на `READY_FOR_HUMAN_MERGE` для нового Sol-review.
+After publication Luna stops at `READY_FOR_HUMAN_MERGE` for a new Sol review.

@@ -1,40 +1,40 @@
-# План correction 4: генерация project index
+# Correction 4 plan: project index generation
 
-## Проблема
+## Problem
 
-`projects/index.md` объявлен производным от `workspace.yaml`. Проверка обнаруживает
-его рассинхронизацию, но `plan/apply` не создаёт операцию обновления. После
-добавления нового проекта автоматический процесс не может прийти к состоянию без
+`projects/index.md` is declared to be derived from `workspace.yaml`. The check detects
+its desynchronization, but `plan/apply` does not create an update operation. After
+adding a new project the automatic process cannot reach a state without
 drift.
 
-## Решение
+## Solution
 
-1. Добавить строго ограниченную операцию записи generated-файла только для
-   центрального `projects/index.md`.
-2. Планировать её из `renderProjectIndex(manifest)` только после проверки, что
-   manifest находится в ожидаемом checkout `syllik/ai-workflow` внутри canonical
+1. Add a strictly limited operation for writing a generated file, only for the
+   central `projects/index.md`.
+2. Plan it from `renderProjectIndex(manifest)` only after checking that the
+   manifest is in the expected `syllik/ai-workflow` checkout inside the canonical
    workspace root.
-3. До записи повторно проверить real-path containment, чистоту repository,
-   исходный fingerprint, точный путь и точное renderer-содержимое.
-4. Включить результат записи в уже существующий same-process fingerprint
-   механизм, чтобы один `apply` завершался без ложного `DIRTY_REPOSITORY`.
-5. Не давать операции возможности перезаписывать другие файлы и не менять
-   `workspace.yaml`, список проектов или target repositories вне обычного
-   существующего поведения.
+3. Before writing, check again real-path containment, repository cleanliness,
+   the initial fingerprint, the exact path and the exact renderer content.
+4. Include the write result in the already existing same-process fingerprint
+   mechanism, so that one `apply` finishes without a false `DIRTY_REPOSITORY`.
+5. Do not give the operation the ability to overwrite other files and do not change
+   `workspace.yaml`, the project list or target repositories outside the usual
+   existing behaviour.
 
-## Проверка
+## Check
 
-- Новый валидный manifest record + устаревший index → `apply` обновляет index,
-  создаёт допустимый target и завершается без drift.
-- Повторный `plan` не содержит операций; `check` проходит.
-- Подмена пути/содержимого, изменение index после plan, неправильный manifest
-  checkout, dirty repository и symlink escape блокируются до записи.
-- Read-only backend остаётся полностью без изменений.
-- `npm test`, `npm run verify` и `git diff --check` проходят.
+- A new valid manifest record + stale index → `apply` updates the index,
+  creates an acceptable target and finishes without drift.
+- A repeated `plan` contains no operations; `check` passes.
+- Path/content substitution, an index change after plan, a wrong manifest
+  checkout, a dirty repository and symlink escape are blocked before writing.
+- Read-only backend stays completely unchanged.
+- `npm test`, `npm run verify` and `git diff --check` pass.
 
-## Ограничения
+## Constraints
 
-- Работа только в `syllik/ai-workflow`, в существующей ветке и PR #4.
-- Реальный `apply` для `/Users/mihaildovgun/Desktop/WORK` не запускать.
-- Merge, auto-merge, force-push и прямой push в `master` запрещены.
-- Luna не читает этот файл; исполняемый контракт находится в `prompt.md`.
+- Work only in `syllik/ai-workflow`, in the existing branch and PR #4.
+- Do not run a real `apply` for `/Users/mihaildovgun/Desktop/WORK`.
+- Merge, auto-merge, force-push and direct push to `master` are forbidden.
+- Luna does not read this file; the executable contract is in `prompt.md`.

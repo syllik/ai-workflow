@@ -1,49 +1,49 @@
-# Коррекция GitHub-rooted workflow foundation
+# Correction of the GitHub-rooted workflow foundation
 
-**Статус:** утверждено пользователем  
-**Дата:** 2026-09-03  
-**Repository:** `syllik/ai-workflow`  
-**Branch:** `task/github-rooted-agent-architecture`  
-**PR:** #4  
-**Исходный implementation head:** `06b293d9e1de1697c07efec6fd5dc0907c1d025b`
+**Status:** approved by the user\
+**Date:** 2026-09-03\
+**Repository:** `syllik/ai-workflow`\
+**Branch:** `task/github-rooted-agent-architecture`\
+**PR:** #4\
+**Initial implementation head:** `06b293d9e1de1697c07efec6fd5dc0907c1d025b`
 
-## Цель
+## Goal
 
-Исправить семь архитектурных расхождений Phase 1A, не расширяя scope и не меняя утверждённый дизайн. Работа выполняется Luna xhigh в той же ветке и PR. Merge остаётся ручным.
+Fix seven architectural discrepancies of Phase 1A without expanding scope or changing the approved design. The work is performed by Luna xhigh in the same branch and PR. Merge stays manual.
 
-## Что исправить
+## What to fix
 
-1. Убрать из validator жёстко прошитый список восьми repositories. Единственный allowlist — записи `workspace.yaml`; добавление repository остаётся пользовательским governance-решением, а не константой в коде.
-2. Убрать постоянный запрет `workspace apply` для `~/Desktop/WORK`. Во время этой задачи реальный apply не запускать, но продукт обязан его поддерживать.
-3. Разделить путь manifest и workspace root: manifest берётся из checkout `ai-workflow` либо явного `--manifest`; `--root` означает только корень workspace.
-4. Планировать `AGENTS.md` и `.ai` contract внутри каждого `managed` target repository, а не в корне workspace.
-5. Разрешить clone отсутствующего allowlisted `read-only` repository для чтения, но запретить любые scaffold/update/write операции внутри него.
-6. Генерировать GitHub-ссылки, пригодные для навигации из GitHub. Для managed repository вести на его `.ai/context.md`; для `ChipIn-one/chipin-backend` — только на repository, без несуществующего context.
-7. Сделать agent-facing routing английским, убрать требование отдельных ChatGPT Project Instructions и исправить ложную семантику state: immutable handoff и текущий PR head — разные значения.
+1. Remove from the validator the hard-coded list of eight repositories. The only allowlist is the entries of `workspace.yaml`; adding a repository remains a user governance decision, not a constant in code.
+2. Remove the permanent ban on `workspace apply` for `~/Desktop/WORK`. Do not run a real apply during this task, but the product must support it.
+3. Separate the manifest path and the workspace root: the manifest is taken from the `ai-workflow` checkout or an explicit `--manifest`; `--root` means only the workspace root.
+4. Plan the `AGENTS.md` and `.ai` contract inside each `managed` target repository, not at the workspace root.
+5. Allow cloning a missing allowlisted `read-only` repository for reading, but forbid any scaffold/update/write operations inside it.
+6. Generate GitHub links suitable for navigation from GitHub. For a managed repository, point to its `.ai/context.md`; for `ChipIn-one/chipin-backend`, only to the repository, without a non-existent context.
+7. Make agent-facing routing English, remove the requirement of separate ChatGPT Project Instructions and fix the false state semantics: the immutable handoff and the current PR head are different values.
 
-## Порядок
+## Order
 
-- Сначала добавить failing tests для каждого расхождения.
-- Затем внести минимальные изменения в `scripts/workspace/*.mjs`, templates/generated Markdown и task state.
-- Не делать unrelated refactor и не менять dependencies.
-- Обновить generated outputs только через штатный deterministic flow.
-- Выполнить focused tests, `npm test`, `npm run verify` и полный diff review.
-- Обновить существующий PR #4; новый PR не создавать.
-- Не запускать apply против `/Users/mihaildovgun/Desktop/WORK`.
-- Не менять другие repositories, особенно `ChipIn-one/chipin-backend`.
-- Не использовать subagents, force-push, merge или auto-merge.
+- First add failing tests for each discrepancy.
+- Then make minimal changes in `scripts/workspace/*.mjs`, templates/generated Markdown and task state.
+- Do not do unrelated refactoring and do not change dependencies.
+- Update generated outputs only through the standard deterministic flow.
+- Run focused tests, `npm test`, `npm run verify` and a full diff review.
+- Update the existing PR #4; do not create a new PR.
+- Do not run apply against `/Users/mihaildovgun/Desktop/WORK`.
+- Do not change other repositories, especially `ChipIn-one/chipin-backend`.
+- Do not use subagents, force-push, merge or auto-merge.
 
-## Проверка результата
+## Result check
 
-Тесты должны доказывать:
+The tests must prove:
 
-- произвольная новая безопасная manifest entry принимается без изменения исходников;
-- canonical workspace root не запрещён движком;
-- `--root` не меняет расположение manifest;
-- routing/scaffold адресуется каждому managed repository;
-- read-only repository можно clone, но нельзя изменять;
-- index использует GitHub URLs и не создаёт backend context link;
-- agent-facing instructions английские и GitHub является достаточной точкой входа;
-- state различает исходный immutable handoff и изменяющийся PR head.
+- an arbitrary new safe manifest entry is accepted without changing source code;
+- the canonical workspace root is not forbidden by the engine;
+- `--root` does not change the manifest location;
+- routing/scaffold is addressed to each managed repository;
+- a read-only repository can be cloned but cannot be changed;
+- the index uses GitHub URLs and does not create a backend context link;
+- agent-facing instructions are English and GitHub is a sufficient entry point;
+- state distinguishes the initial immutable handoff and the changing PR head.
 
-После публикации Luna останавливается на `READY_FOR_HUMAN_MERGE`; перед merge Sol повторно проверяет PR.
+After publication Luna stops at `READY_FOR_HUMAN_MERGE`; before merge Sol checks the PR again.

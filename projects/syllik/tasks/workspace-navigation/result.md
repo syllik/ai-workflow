@@ -1,7 +1,7 @@
 # Result
 
-Используйте для persisted task. Для lightweight task отдельный result file не
-обязателен.
+Use for a persisted task. For a lightweight task a separate result file is not
+mandatory.
 
 ## Done
 

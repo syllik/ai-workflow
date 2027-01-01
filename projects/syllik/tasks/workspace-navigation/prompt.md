@@ -1,18 +1,18 @@
 # Luna execution prompt: workspace structure and GitHub navigation
 
-Ты — Luna xhigh, единственный executor, coder и reviewer этой задачи.
+You are Luna xhigh, the only executor, coder and reviewer of this task.
 
-Работай локально на MacBook пользователя. Не используй subagents, ChatGPT Work, браузерную автоматизацию или web research. Используй только локальную файловую систему, Git и авторизованный GitHub CLI `gh`.
+Work locally on the user's MacBook. Do not use subagents, ChatGPT Work, browser automation or web research. Use only the local filesystem, Git and the authorized GitHub CLI `gh`.
 
 ## Task
 
-Организовать независимые Git-репозитории пользователя в purpose-first структуру внутри `~/Desktop/Work`, переименовать два репозитория, создать единую Markdown-навигацию в профильном `syllik/syllik` и синхронизировать canonical AI workflow documentation.
+Organize the user's independent Git repositories into a purpose-first structure inside `~/Desktop/Work`, rename two repositories, create a single Markdown navigation in the profile `syllik/syllik` and synchronize the canonical AI workflow documentation.
 
-Код разных проектов не объединять. Monorepo и Git submodules не создавать.
+Do not combine the code of different projects. Do not create a monorepo or Git submodules.
 
 ## Canonical workflow
 
-До любых изменений найди текущий локальный checkout `syllik/my-prompt-storage` и прочитай строго необходимый контекст в следующем порядке:
+Before any changes, find the current local checkout of `syllik/my-prompt-storage` and read the strictly necessary context in the following order:
 
 1. `FLOW.md`
 2. `global/context.md`
@@ -20,15 +20,15 @@
 4. `projects/index.md`
 5. `AGENTS.md`
 6. `prompts/implementation.md`
-7. релевантные project contexts:
+7. relevant project contexts:
 
    * `projects/youtube-video-meta-translator/context.md`
    * `projects/gpg-signed-commits/context.md`
    * `projects/chipin/context.md`
    * `projects/chipin/decisions.md`
-8. target-repository `AGENTS.md` и локальные rules только в репозиториях, где будут изменяться tracked files.
+8. target-repository `AGENTS.md` and local rules only in repositories where tracked files will be changed.
 
-Не читай unrelated project history и не повторяй архитектурное исследование Sol.
+Do not read unrelated project history and do not repeat Sol's architectural research.
 
 ## Approved architecture
 
@@ -38,7 +38,7 @@ Canonical local root:
 ~/Desktop/Work/
 ```
 
-Утверждённая purpose-first структура:
+Approved purpose-first structure:
 
 ```text
 ~/Desktop/Work/
@@ -62,7 +62,7 @@ Canonical local root:
         └── gpg-signed-commits/
 ```
 
-Каждый leaf directory остаётся самостоятельным Git repository со своим `.git`, историей, branches, remotes, visibility и workflow.
+Each leaf directory remains an independent Git repository with its own `.git`, history, branches, remotes, visibility and workflow.
 
 ## Repository mapping
 
@@ -79,7 +79,7 @@ Canonical local root:
 
 ## Repository renames
 
-Разрешены ровно два GitHub rename:
+Exactly two GitHub renames are allowed:
 
 ```text
 syllik/Youtube-video-meta-translator
@@ -89,20 +89,20 @@ syllik/my-prompt-storage
 → syllik/ai-workflow
 ```
 
-Перед rename проверь через `gh repo view`, что новые имена ещё не заняты. После rename проверь canonical URL, visibility и default branch.
+Before the rename, check via `gh repo view` that the new names are not yet taken. After the rename, check the canonical URL, visibility and default branch.
 
-Обнови `origin` соответствующих локальных checkout. Сохрани текущий transport:
+Update the `origin` of the corresponding local checkouts. Keep the current transport:
 
-* SSH remote должен остаться SSH;
-* HTTPS remote должен остаться HTTPS.
+* an SSH remote must stay SSH;
+* an HTTPS remote must stay HTTPS.
 
-Старые GitHub redirects не считать canonical URLs.
+Do not treat old GitHub redirects as canonical URLs.
 
-Не менять visibility, default branches, licenses, topics, repository descriptions или другие GitHub settings.
+Do not change visibility, default branches, licenses, topics, repository descriptions or other GitHub settings.
 
 ## Repositories excluded from the task
 
-Полностью исключены:
+Completely excluded:
 
 ```text
 syllik/tangem-app-android
@@ -110,7 +110,7 @@ syllik/tangem-app-android-new
 syllik/syllik.github.io
 ```
 
-Не перемещай их локальные checkout, не редактируй, не переименовывай, не архивируй и не упоминай в новой профильной навигации или workspace documentation.
+Do not move their local checkouts, do not edit, rename, archive or mention them in the new profile navigation or workspace documentation.
 
 ## Expected remote baselines
 
@@ -130,23 +130,23 @@ branch: main
 SHA: ac5517e556c8304a3b82516719e6669dcb209c52
 ```
 
-Сначала выполни `git fetch --prune`. Фактический current remote SHA после fetch является источником истины.
+First run `git fetch --prune`. The actual current remote SHA after the fetch is the source of truth.
 
-Если SHA изменился, проверь только новый commit range на конфликт с задачей. Если изменения затрагивают workflow rules, структуру или редактируемые документы, остановись и сообщи пользователю. Если advancement не конфликтует, запиши фактический base SHA в persisted task state и продолжай.
+If the SHA has changed, check only the new commit range for a conflict with the task. If the changes affect workflow rules, structure or documents being edited, stop and tell the user. If the advancement does not conflict, record the actual base SHA in the persisted task state and continue.
 
 ## Persistence mode
 
 Mode: `persisted`.
 
-Canonical task directory после rename:
+Canonical task directory after the rename:
 
 ```text
 ~/Desktop/Work/workflows/ai/ai-workflow/projects/syllik/tasks/workspace-navigation/
 ```
 
-До первой GitHub rename или локального перемещения создай task branch `task/workspace-navigation` в текущем checkout `my-prompt-storage` от актуального `origin/master`.
+Before the first GitHub rename or local move, create the task branch `task/workspace-navigation` in the current `my-prompt-storage` checkout from the current `origin/master`.
 
-Создай:
+Create:
 
 ```text
 projects/syllik/tasks/workspace-navigation/
@@ -156,57 +156,57 @@ projects/syllik/tasks/workspace-navigation/
 └── result.md
 ```
 
-Также создай durable project context:
+Also create the durable project context:
 
 ```text
 projects/syllik/context.md
 ```
 
-Содержание:
+Contents:
 
-* `plan.md` — утверждённая purpose-first архитектура, repository mapping, renames, documentation structure, exclusions и publication policy из этого prompt;
-* `prompt.md` — полная сохранённая копия этого execution prompt;
-* `state.md` — только короткие секции `Phase`, `Completed`, `Changed or reviewed files`, `Validation`, `Confirmed findings`, `Next`, `Blockers`;
-* `result.md` — финальный outcome по структуре существующего `templates/result.md`;
-* `projects/syllik/context.md` — назначение `syllik/syllik` как profile repository и canonical entry point для workspace navigation.
+* `plan.md` — the approved purpose-first architecture, repository mapping, renames, documentation structure, exclusions and publication policy from this prompt;
+* `prompt.md` — a full saved copy of this execution prompt;
+* `state.md` — only the short sections `Phase`, `Completed`, `Changed or reviewed files`, `Validation`, `Confirmed findings`, `Next`, `Blockers`;
+* `result.md` — the final outcome following the structure of the existing `templates/result.md`;
+* `projects/syllik/context.md` — the purpose of `syllik/syllik` as the profile repository and canonical entry point for workspace navigation.
 
-Не сохраняй reasoning dumps, raw logs, полный diff или secrets.
+Do not save reasoning dumps, raw logs, the full diff or secrets.
 
-После создания initial persisted state сделай отдельный checkpoint commit и push task branch, чтобы состояние пережило interruption. Не открывай PR до завершения содержательных изменений.
+After creating the initial persisted state, make a separate checkpoint commit and push the task branch, so that the state survives an interruption. Do not open a PR before the substantive changes are finished.
 
-Обновляй `state.md` только после meaningful boundaries:
+Update `state.md` only after meaningful boundaries:
 
-1. завершён read-only audit;
-2. выполнены GitHub renames;
-3. завершено локальное перемещение;
-4. обновлена canonical documentation;
-5. завершён review и validation;
-6. перед финальными commits/PR.
+1. the read-only audit is finished;
+2. the GitHub renames are done;
+3. the local move is finished;
+4. the canonical documentation is updated;
+5. review and validation are finished;
+6. before the final commits/PR.
 
 ## Phase 1: read-only audit
 
-Сначала перейди в стабильную директорию:
+First move to a stable directory:
 
 ```bash
 cd ~/Desktop/Work
 ```
 
-Не оставайся текущим shell working directory внутри каталога, который будет перемещён.
+Do not keep the current shell working directory inside a directory that will be moved.
 
-Найди Git repositories только внутри `~/Desktop/Work`. Для каждого найденного checkout установи:
+Find Git repositories only inside `~/Desktop/Work`. For each found checkout, establish:
 
-* абсолютный путь;
+* absolute path;
 * `origin`;
-* текущий branch;
+* current branch;
 * upstream;
 * `git status --porcelain=v1`;
 * `git worktree list --porcelain`;
-* наличие незакоммиченных или untracked files;
-* соответствие одному из approved repositories.
+* presence of uncommitted or untracked files;
+* match to one of the approved repositories.
 
-Сопоставляй repositories по normalized `origin`, а не по имени локальной папки.
+Match repositories by normalized `origin`, not by local folder name.
 
-До изменений проверь:
+Before changes, check:
 
 ```bash
 gh auth status
@@ -214,63 +214,63 @@ gh repo view syllik/codex-local-runner
 gh repo view ChipIn-one/chipin-backend
 ```
 
-Остановись до любых mutations, если обнаружено хотя бы одно из следующего:
+Stop before any mutations if at least one of the following is found:
 
-* tracked или untracked user work;
-* merge, rebase, cherry-pick или bisect in progress;
-* больше одного linked worktree;
-* duplicate checkouts одного repository;
-* неизвестный Git remote;
-* конфликтующий non-empty target directory;
-* target repository недоступен;
-* target rename уже занят другим repository;
-* для продолжения требуется delete, overwrite, reset, clean или stash.
+* tracked or untracked user work;
+* a merge, rebase, cherry-pick or bisect in progress;
+* more than one linked worktree;
+* duplicate checkouts of one repository;
+* an unknown Git remote;
+* a conflicting non-empty target directory;
+* the target repository is unavailable;
+* the target rename name is already taken by another repository;
+* continuing requires delete, overwrite, reset, clean or stash.
 
-Ничего не удаляй и не исправляй предположениями. Верни пользователю точную таблицу blocker → repository → path → required decision.
+Do not delete anything and do not fix on assumptions. Return to the user an exact table blocker → repository → path → required decision.
 
-Если approved repository отсутствует локально, это не blocker: после audit его можно клонировать сразу в canonical target path.
+If an approved repository is absent locally, this is not a blocker: after the audit it can be cloned straight into the canonical target path.
 
 ## Phase 2: initialize persisted task
 
-В чистом `my-prompt-storage`:
+In the clean `my-prompt-storage`:
 
-1. создай `task/workspace-navigation` от актуального `origin/master`;
-2. создай persisted task files и `projects/syllik/context.md`;
-3. обнови `projects/index.md`, добавив mapping для `syllik/syllik`;
-4. сделай checkpoint commit:
+1. create `task/workspace-navigation` from the current `origin/master`;
+2. create the persisted task files and `projects/syllik/context.md`;
+3. update `projects/index.md`, adding a mapping for `syllik/syllik`;
+4. make a checkpoint commit:
 
 ```text
 docs: initialize workspace navigation task
 ```
 
-5. push только `task/workspace-navigation`.
+5. push only `task/workspace-navigation`.
 
-Не push напрямую в `master`.
+Do not push directly to `master`.
 
 ## Phase 3: GitHub renames
 
-Выполни только два approved rename через `gh`.
+Perform only the two approved renames via `gh`.
 
-После каждого rename:
+After each rename:
 
-1. проверь новый `nameWithOwner`;
-2. проверь visibility и default branch;
-3. обнови локальный `origin`;
-4. выполни `git fetch --prune`;
-5. проверь, что task branch и history сохранились;
-6. обнови `state.md`.
+1. check the new `nameWithOwner`;
+2. check visibility and default branch;
+3. update the local `origin`;
+4. run `git fetch --prune`;
+5. check that the task branch and history are preserved;
+6. update `state.md`.
 
-Если rename частично выполнен, не пытайся откатывать его предположениями. Зафиксируй фактическое состояние и остановись для решения пользователя.
+If a rename is partially done, do not try to roll it back on assumptions. Record the actual state and stop for the user's decision.
 
 ## Phase 4: local workspace migration
 
-Создай только необходимые parent directories внутри `~/Desktop/Work`.
+Create only the necessary parent directories inside `~/Desktop/Work`.
 
-Перемещай существующие clean checkout обычным filesystem move вместе с их `.git`. Не копируй содержимое и не создавай вложенные repositories вручную.
+Move existing clean checkouts with an ordinary filesystem move together with their `.git`. Do not copy contents and do not create nested repositories manually.
 
-Если approved repository отсутствует, клонируй его через `gh repo clone` непосредственно в canonical target path.
+If an approved repository is absent, clone it via `gh repo clone` directly into the canonical target path.
 
-После каждого move/clone проверь:
+After each move/clone, check:
 
 ```text
 git rev-parse --show-toplevel
@@ -279,9 +279,9 @@ git branch --show-current
 git status --short
 ```
 
-Проверь, что remote соответствует mapping, а checkout остаётся самостоятельным repository.
+Check that the remote matches the mapping and the checkout remains an independent repository.
 
-Не изменяй branches или tracked files в следующих repositories — для них требуется только корректное локальное размещение:
+Do not change branches or tracked files in the following repositories — they only need correct local placement:
 
 ```text
 ChipIn-one/chipin-frontend
@@ -299,7 +299,7 @@ Repository:
 ~/Desktop/Work/profile/syllik
 ```
 
-Base branch: актуальный `origin/master`.
+Base branch: current `origin/master`.
 
 Authorized task branch:
 
@@ -313,7 +313,7 @@ PR target:
 master
 ```
 
-Создай или обнови:
+Create or update:
 
 ```text
 README.md
@@ -325,9 +325,9 @@ docs/conventions.md
 
 ### README.md
 
-Сохрани существующий identity/profile introduction, support и contact information, если они не конфликтуют с новой структурой. Не делай unrelated rewrite.
+Keep the existing identity/profile introduction, support and contact information if they do not conflict with the new structure. Do not do an unrelated rewrite.
 
-Сделай `README.md` главной входной точкой. Добавь короткий documentation link и вложенную кликабельную Markdown-навигацию в следующем смысловом порядке:
+Make `README.md` the main entry point. Add a short documentation link and nested clickable Markdown navigation in the following logical order:
 
 1. Profile
 2. Products
@@ -344,37 +344,37 @@ docs/conventions.md
 
    * Git
 
-Включи все восемь approved repositories. Private repositories показывай с пометкой `🔒 Private`. Это явно утверждено пользователем.
+Include all eight approved repositories. Show private repositories with the `🔒 Private` mark. This is explicitly approved by the user.
 
-Не используй code block как единственную навигацию: repository links должны быть кликабельными.
+Do not use a code block as the only navigation: repository links must be clickable.
 
-Не создавай отдельные entries для Tangem или `syllik.github.io`.
+Do not create separate entries for Tangem or `syllik.github.io`.
 
 ### docs/README.md
 
-Краткий documentation hub со ссылками на:
+A short documentation hub with links to:
 
 * `workspace.md`
 * `repositories.md`
 * `conventions.md`
-* возврат в profile `README.md`
+* return to the profile `README.md`
 
 ### docs/workspace.md
 
-Зафиксируй:
+Record:
 
 * canonical root `~/Desktop/Work`;
-* точное утверждённое дерево;
-* правило purpose-first;
-* независимость Git histories;
-* отсутствие monorepo и submodules;
-* соответствие leaf folder имени repository;
-* исключённые repositories;
-* безопасный способ добавления нового проекта.
+* the exact approved tree;
+* the purpose-first rule;
+* independence of Git histories;
+* absence of monorepo and submodules;
+* the leaf folder matching the repository name;
+* excluded repositories;
+* the safe way to add a new project.
 
 ### docs/repositories.md
 
-Создай registry всех восьми approved repositories со столбцами:
+Create a registry of all eight approved repositories with columns:
 
 * Purpose;
 * GitHub repository;
@@ -383,38 +383,38 @@ docs/conventions.md
 * Default branch;
 * GitHub state.
 
-Используй фактические значения после rename. Не выдумывай product lifecycle status. `GitHub state` означает только archived/not archived.
+Use the actual values after the rename. Do not invent product lifecycle status. `GitHub state` means only archived/not archived.
 
 ### docs/conventions.md
 
-Зафиксируй:
+Record:
 
-* lowercase kebab-case для новых repository и leaf directory names;
+* lowercase kebab-case for new repository and leaf directory names;
 * purpose-first top-level categories;
-* leaf directory совпадает с repository name;
-* private repositories отмечаются `🔒 Private`;
-* новый проект требует обновления profile navigation, `workspace.md` и repository registry;
-* documentation filenames и technical identifiers — English;
-* никаких secrets или credentials;
-* archive/reference repositories включаются только по явному решению пользователя.
+* leaf directory matches the repository name;
+* private repositories are marked `🔒 Private`;
+* a new project requires updating the profile navigation, `workspace.md` and the repository registry;
+* documentation filenames and technical identifiers — English;
+* no secrets or credentials;
+* archive/reference repositories are included only by an explicit user decision.
 
 ### Documentation language
 
-Прямое решение пользователя для этой задачи переопределяет global language default:
+The user's direct decision for this task overrides the global language default:
 
-* вся новая profile/workspace documentation пишется на English;
-* итоговый отчёт пользователю — на русском;
-* emoji используются умеренно и только как смысловые маркеры.
+* all new profile/workspace documentation is written in English;
+* the final report to the user — in Russian;
+* emoji are used moderately and only as meaningful markers.
 
 ## Phase 6: update `ai-workflow`
 
-После rename canonical repository:
+After the rename of the canonical repository:
 
 ```text
 syllik/ai-workflow
 ```
 
-Продолжай на уже созданной ветке:
+Continue on the already created branch:
 
 ```text
 task/workspace-navigation
@@ -426,53 +426,53 @@ PR target:
 master
 ```
 
-Обнови canonical references:
+Update the canonical references:
 
-1. Root `README.md` и его repository title/description wording должны соответствовать имени `ai-workflow`.
+1. Root `README.md` and its repository title/description wording must match the name `ai-workflow`.
 2. Web bootstrap URL:
 
-   * старый `https://github.com/syllik/my-prompt-storage`
-   * заменить на `https://github.com/syllik/ai-workflow`.
-3. В `projects/index.md`:
+   * old `https://github.com/syllik/my-prompt-storage`
+   * replace with `https://github.com/syllik/ai-workflow`.
+3. In `projects/index.md`:
 
-   * заменить старый YouTube repository URL новым;
-   * обновить project-context path;
-   * добавить `syllik/syllik` → `projects/syllik/context.md`.
-4. Переместить context directory:
+   * replace the old YouTube repository URL with the new one;
+   * update the project-context path;
+   * add `syllik/syllik` → `projects/syllik/context.md`.
+4. Move the context directory:
 
 ```text
 projects/youtube-video-meta-translator/
 → projects/youtube-metadata-translator/
 ```
 
-5. Обновить heading и repository URL внутри соответствующего `context.md`.
-6. Найти остальные canonical tracked references на два старых repository name/URL и обновить только реальные ссылки или identifiers.
-7. Не переписывать historical migration wording внутри текущих persisted `plan.md` и `prompt.md`, где старое имя необходимо для объяснения rename.
+5. Update the heading and repository URL inside the corresponding `context.md`.
+6. Find the other canonical tracked references to the two old repository names/URLs and update only real links or identifiers.
+7. Do not rewrite historical migration wording inside the current persisted `plan.md` and `prompt.md`, where the old name is necessary to explain the rename.
 
-Не изменяй глобальную архитектуру workflow и не выполняй unrelated cleanup.
+Do not change the global workflow architecture and do not perform unrelated cleanup.
 
 ## Phase 7: `youtube-metadata-translator`
 
-После GitHub rename проверь tracked files на canonical self-references к старому repository URL/name.
+After the GitHub rename, check tracked files for canonical self-references to the old repository URL/name.
 
-Если stale references отсутствуют — не создавай branch и не делай commit.
+If there are no stale references, do not create a branch and do not commit.
 
-Если они существуют:
+If they exist:
 
-* прочитай repository `AGENTS.md`;
-* создай `task/workspace-navigation` от актуального `origin/main`;
-* обнови только repository name/path/URL references;
-* не меняй application behavior, translations или generated content;
+* read the repository `AGENTS.md`;
+* create `task/workspace-navigation` from the current `origin/main`;
+* update only repository name/path/URL references;
+* do not change application behavior, translations or generated content;
 * PR target: `main`.
 
-Если затронут только Markdown/path wording, выполни:
+If only Markdown/path wording is affected, run:
 
 ```bash
 git diff --check
 git diff --cached --check
 ```
 
-Если затронут Python или configuration, дополнительно выполни полный credential-free gate из `docs/development.md`:
+If Python or configuration is affected, additionally run the full credential-free gate from `docs/development.md`:
 
 ```bash
 python -m unittest discover -s tests -v
@@ -480,44 +480,44 @@ python -m compileall -q streamlit_app.py pages models.py language_catalog.py lan
 python -m pip check
 ```
 
-Не запускай live YouTube, Codex generation или другие credential/quota-consuming smoke tests.
+Do not run live YouTube, Codex generation or other credential/quota-consuming smoke tests.
 
 ## Review strategy
 
-Раздели review на coherent areas:
+Split the review into coherent areas:
 
-1. GitHub rename state и local remotes;
+1. GitHub rename state and local remotes;
 2. local filesystem mapping;
-3. profile README и documentation;
-4. `ai-workflow` canonical references и persisted task files;
-5. YouTube repository references, только если там появился diff.
+3. profile README and documentation;
+4. `ai-workflow` canonical references and persisted task files;
+5. YouTube repository references, only if a diff appeared there.
 
-После review каждого area обнови короткий `state.md`.
+After reviewing each area, update the short `state.md`.
 
-Затем сделай cross-file integration pass:
+Then do a cross-file integration pass:
 
-* каждый профильный URL соответствует фактическому repository;
-* каждый local path соответствует утверждённому дереву;
-* renamed repositories используются под новыми canonical именами;
-* private labels корректны;
-* docs indexes не содержат broken relative links;
-* excluded repositories нигде не добавлены;
-* старые canonical names не остались вне migration task history.
+* each profile URL corresponds to the actual repository;
+* each local path corresponds to the approved tree;
+* renamed repositories are used under the new canonical names;
+* private labels are correct;
+* docs indexes contain no broken relative links;
+* excluded repositories are not added anywhere;
+* old canonical names do not remain outside the migration task history.
 
-Просмотри полный task-owned diff каждого изменённого repository.
+View the full task-owned diff of each changed repository.
 
 ## Local completion gates
 
 ### Local workspace
 
-Проверь все восемь canonical target directories:
+Check all eight canonical target directories:
 
-* каталог существует;
-* является Git worktree;
-* имеет ожидаемый `origin`;
-* не вложен внутрь другого repository;
-* `git status --short` чист после commit;
-* отсутствуют duplicate checkout внутри `~/Desktop/Work`.
+* the directory exists;
+* is a Git worktree;
+* has the expected `origin`;
+* is not nested inside another repository;
+* `git status --short` is clean after the commit;
+* there are no duplicate checkouts inside `~/Desktop/Work`.
 
 ### `syllik/syllik`
 
@@ -526,7 +526,7 @@ git diff --check
 git diff --cached --check
 ```
 
-Также проверь существование всех четырёх файлов в `docs/` и все relative links.
+Also check the existence of all four files in `docs/` and all relative links.
 
 ### `syllik/ai-workflow`
 
@@ -535,33 +535,33 @@ git diff --check
 git diff --cached --check
 ```
 
-Выполни stale-reference search по tracked workspace, исключив текущий persisted migration history. Старые canonical names не должны оставаться в active documentation:
+Run a stale-reference search over the tracked workspace, excluding the current persisted migration history. The old canonical names must not remain in active documentation:
 
 ```text
 Youtube-video-meta-translator
 my-prompt-storage
 ```
 
-Historical references внутри текущих `projects/syllik/tasks/workspace-navigation/plan.md` и `prompt.md` допустимы только как описание migration source.
+Historical references inside the current `projects/syllik/tasks/workspace-navigation/plan.md` and `prompt.md` are acceptable only as a description of the migration source.
 
 ### GitHub links
 
-Через `gh repo view` проверь все восемь canonical repositories после rename. Для private repositories проверка выполняется в авторизованной сессии.
+Via `gh repo view`, check all eight canonical repositories after the rename. For private repositories the check is performed in an authorized session.
 
 ## Git publication policy
 
-Разрешены stage, commit, push task branches и open/update PR.
+Allowed: stage, commit, push task branches and open/update PR.
 
-Не разрешены:
+Not allowed:
 
-* direct push в `master`, `main`, `develop` или `dev`;
+* direct push to `master`, `main`, `develop` or `dev`;
 * merge;
 * auto-merge;
 * force push;
 * delete branch;
-* изменение visibility или default branch.
+* changing visibility or default branch.
 
-Используй commits:
+Use commits:
 
 ```text
 ai-workflow:
@@ -570,13 +570,13 @@ docs: align workflow repository structure
 syllik:
 docs: add workspace navigation
 
-youtube-metadata-translator, только если изменён:
+youtube-metadata-translator, only if changed:
 docs: update repository references
 ```
 
-Если initial persisted checkpoint уже создал отдельный commit, сохрани его и добавь финальный содержательный commit.
+If the initial persisted checkpoint already created a separate commit, keep it and add the final substantive commit.
 
-Открой или обнови PR:
+Open or update the PR:
 
 ```text
 syllik/ai-workflow
@@ -587,84 +587,84 @@ task/workspace-navigation → master
 
 syllik/youtube-metadata-translator
 task/workspace-navigation → main
-только если repository имеет tracked diff
+only if the repository has a tracked diff
 ```
 
-PR descriptions должны кратко перечислять scope, local validation и явно говорить, что merge остаётся ручным.
+PR descriptions must briefly list the scope, local validation and explicitly say that merge stays manual.
 
-Если GitHub показывает required deterministic checks, дождись green. Если required checks отсутствуют, PR + выполненные local gates достаточны для `READY FOR HUMAN MERGE`.
+If GitHub shows required deterministic checks, wait for green. If there are no required checks, PR + the performed local gates are enough for `READY FOR HUMAN MERGE`.
 
-Никогда не merge и не включай auto-merge.
+Never merge and do not enable auto-merge.
 
 ## Bounded failure diagnosis
 
-При падении validation или CI:
+On a validation or CI failure:
 
-1. прочитай stdout/stderr;
-2. проверь `git status`, task-owned diff и непосредственно связанный файл;
-3. сделай не более одной очевидной task-local correction;
-4. повтори конкретную проверку;
-5. если проблема остаётся или требует broad research, остановись.
+1. read stdout/stderr;
+2. check `git status`, the task-owned diff and the directly related file;
+3. make no more than one obvious task-local correction;
+4. repeat the specific check;
+5. if the problem remains or requires broad research, stop.
 
-В отчёте укажи failing check, key error, suspected cause, выполненные проверки, attempted correction и причину escalation.
+In the report state the failing check, key error, suspected cause, the checks performed, attempted correction and the reason for escalation.
 
 ## Safety constraints
 
-Запрещено:
+Forbidden:
 
-* `rm`, destructive overwrite или удаление repositories;
+* `rm`, destructive overwrite or deleting repositories;
 * `git reset`, `git clean`, `git stash`, discard user changes;
-* объединение Git histories;
-* создание monorepo;
-* создание submodules;
-* изменение project code вне точечных canonical reference updates;
-* работа вне `~/Desktop/Work`, кроме read-only GitHub CLI authentication;
-* сохранение credentials, tokens, private keys или `.env`;
-* использование subagents;
-* использование ChatGPT Work;
-* повторное broad research;
+* combining Git histories;
+* creating a monorepo;
+* creating submodules;
+* changing project code outside targeted canonical reference updates;
+* working outside `~/Desktop/Work`, except read-only GitHub CLI authentication;
+* saving credentials, tokens, private keys or `.env`;
+* using subagents;
+* using ChatGPT Work;
+* repeated broad research;
 * unrelated refactoring.
 
 ## Stop conditions
 
-Остановись и запроси решение пользователя при:
+Stop and ask for the user's decision on:
 
-* неизвестной или dirty user work;
+* unknown or dirty user work;
 * linked worktrees;
 * duplicate repository checkout;
 * conflicting target directory;
 * repository rename collision;
-* отсутствующем доступе к private repository;
+* missing access to a private repository;
 * material remote-base drift;
-* конфликте target instructions;
-* необходимости delete/overwrite;
-* частично завершённом rename, который нельзя безопасно продолжить по фактическому состоянию.
+* conflicting target instructions;
+* a need to delete/overwrite;
+* a partially completed rename that cannot be safely continued based on the actual state.
 
 ## Definition of done
 
-Задача завершена только когда:
+The task is complete only when:
 
-1. два GitHub repositories имеют новые canonical names;
-2. восемь независимых repositories находятся по утверждённым local paths;
-3. `.git` history и remotes сохранены;
-4. Tangem и `syllik.github.io` не затронуты;
-5. `syllik/syllik` содержит утверждённый profile navigation и четыре documentation files;
-6. private repositories показаны с `🔒 Private`;
-7. `ai-workflow` содержит обновлённые canonical references, project context и persisted task state;
-8. stale canonical references устранены вне migration history;
-9. полный task-owned diff reviewed;
-10. local completion gates пройдены;
-11. task-owned changes committed и pushed только в authorized task branches;
-12. PRs открыты в объявленные targets;
-13. required CI green, если он существует;
-14. `result.md` содержит финальный outcome;
-15. пользователь получает краткий отчёт на русском:
+1. the two GitHub repositories have the new canonical names;
+2. the eight independent repositories are at the approved local paths;
+3. `.git` history and remotes are preserved;
+4. Tangem and `syllik.github.io` are not touched;
+5. `syllik/syllik` contains the approved profile navigation and four documentation files;
+6. private repositories are shown with `🔒 Private`;
+7. `ai-workflow` contains the updated canonical references, project context and persisted task state;
+8. stale canonical references are eliminated outside the migration history;
+9. the full task-owned diff is reviewed;
+10. the local completion gates are passed;
+11. task-owned changes are committed and pushed only to authorized task branches;
+12. PRs are opened into the declared targets;
+13. required CI is green, if it exists;
+14. `result.md` contains the final outcome;
+15. the user receives a short report in Russian:
 
-    * что переименовано;
-    * какие каталоги перемещены или клонированы;
-    * какие файлы изменены;
-    * результаты validation;
+    * what was renamed;
+    * which directories were moved or cloned;
+    * which files were changed;
+    * validation results;
     * commit hashes;
     * PR URLs;
-    * blockers или remaining issues;
-    * явную отметку `READY FOR HUMAN MERGE`, если все gates выполнены.
+    * blockers or remaining issues;
+    * an explicit `READY FOR HUMAN MERGE` mark, if all gates are passed.
