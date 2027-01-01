@@ -5,6 +5,9 @@ request. "Owner" is the person with admin rights, "agent" prepares files and pul
 **Settings** of the organization or of the repository. Commands marked (admin) need the owner's login.
 
 How syllik repositories look (description, topics, README, files): [repository-standard.md](repository-standard.md).
+For a repository of `syllik`, the programs `create` and `apply` do the settings of steps 2 to 4, by the rules in
+[`global/core.md`](../global/core.md). There step 5 is done once, when the programs are tried; later `check` reads the live
+rules.
 
 ## 1. Organization, once
 
