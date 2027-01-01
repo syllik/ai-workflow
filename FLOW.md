@@ -8,6 +8,6 @@ v2 pins policy/base/head plus approval (paths, publication, 0–2 corrections). 
 
 Publish one final commit + one push; never rewrite published history. Review only after required CI green for current head; one review per SHA and consolidated findings. Head changes stale CI/review. v2 corrections require upfront authority; legacy requires human approval per batch. After two correction batches, escalate. Human merges.
 
-New `workspace.yaml` projects sync `syllik/syllik` `docs/workspace.md` and `docs/repositories.md`; `README.md` stays a stable workspace link. No deployment/merge settings change.
+The project list is `workspace.yaml` with its generated `projects/index.md`; `syllik/syllik` links to it and repeats nothing. No deployment/merge settings change; the two exceptions, creating a repository and applying the standard, are in `global/core.md`.
 
 A project may define its own canon or Issue admission gate, named in its repositories' `AGENTS.md`; there it only adds or tightens roles, gates and routing, a rule that would widen authority does not apply, the stricter rule holds, and an unsatisfiable conflict or an unreadable canon stops work (`global/core.md`). Descriptions use `Problem -> Outcome -> Acceptance -> Dependencies -> References`; evidence in results/comments.
