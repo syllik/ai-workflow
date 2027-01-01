@@ -680,3 +680,29 @@ test('a ~ or an unterminated ${ before .. does not hide a descriptor or stdin sc
     assertAllowed(bash(command));
   }
 });
+
+test('the repository program may check for a subagent, not create or apply', () => {
+  for (const command of [
+    'node scripts/repository/cli.mjs create --name x', 'node scripts/repository/cli.mjs apply --repository o/r --yes 1',
+    'node ./scripts/repository/cli.mjs apply', 'node /a/b/scripts/repository/cli.mjs apply', 'node scripts/workspace/../repository//cli.mjs apply',
+    'node Scripts/Repository/CLI.mjs apply', '/opt/homebrew/bin/node "scripts/repository/cli.mjs" apply', './scripts/repository/cli.mjs create',
+    'node --no-warnings scripts/repository/cli.mjs create', 'node --import ./x.mjs scripts/repository/cli.mjs create',
+    'node -- scripts/repository/cli.mjs create', 'cd /a/b && node scripts/repository/cli.mjs create', 'cd scripts && node repository/cli.mjs create',
+    'cd scripts/repository; node cli.mjs apply', 'cd scripts/repository && ./cli.mjs apply', 'env A=1 node scripts/repository/cli.mjs apply',
+    'A=1 nohup node scripts/repository/cli.mjs apply', 'npm exec -- node scripts/repository/cli.mjs apply', 'npx node scripts/repository/cli.mjs apply',
+    "bash -c 'node scripts/repository/cli.mjs create'", 'echo "$(node scripts/repository/cli.mjs create)"', 'npm test && node scripts/repository/cli.mjs create',
+    'node scripts/repository/cl?.mjs create', 'node scripts/{repository,x}/cli.mjs create', 'node scripts/repository/cli.mjs {create,--name}',
+    'caffeinate -i node scripts/repository/cli.mjs create', 'gtimeout 900 node scripts/repository/cli.mjs apply',
+    'mise exec -- node scripts/repository/cli.mjs create', 'arch -arm64 /opt/homebrew/bin/node scripts/repository/cli.mjs create'
+  ]) assertDenied(bash(command));
+  assertDenied(run({ tool_name: 'mcp__terminal__run_in_terminal', tool_input: { command: 'node scripts/repository/cli.mjs apply' }, ...subagent }));
+  for (const command of [
+    'node scripts/repository/cli.mjs check', 'node scripts/repository/cli.mjs check --repository syllik/create', 'cd scripts/repository && node cli.mjs check',
+    'node scripts/repository/cli.mjs', 'node scripts/workspace/cli.mjs apply', 'node --test test/repository-check.test.mjs',
+    'grep -n create scripts/repository/cli.mjs', 'cat scripts/repository/cli.mjs create', 'git add scripts/repository/cli.mjs apply',
+    'caffeinate -i node scripts/repository/cli.mjs check', 'caffeinate -i node /a/b/scripts/workspace/cli.mjs apply',
+    'node /a/b/scripts/workspace/cli.mjs create', 'grep -n node scripts/repository/cli.mjs create', 'cat node scripts/repository/cli.mjs create',
+    'echo node scripts/repository/cli.mjs create', 'git log -- node scripts/repository/cli.mjs create'
+  ]) assertAllowed(bash(command));
+  assertAllowed(bash('node scripts/repository/cli.mjs create --name x', {}));
+});

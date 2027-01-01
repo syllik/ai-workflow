@@ -1,7 +1,6 @@
 import { markerState, renderAgentsBlock, renderClaudeBlock } from '../workspace/render.mjs';
-import { NOT_AVAILABLE } from './github.mjs';
+import { NOT_AVAILABLE, RULESET_NAME } from './github.mjs';
 
-export const RULESET_NAME = 'master protect';
 export const PICTURE = 'picture for links';
 
 const FILES = ['README.md', 'LICENSE', '.gitignore', '.gitleaks.toml', '.gitattributes', '.editorconfig', 'AGENTS.md', 'CLAUDE.md', '.ai/context.md'];
@@ -153,3 +152,7 @@ export function compare(state, settings, manifest) {
   if (!repo.private) lines.push({ key: PICTURE, result: 'by hand' });
   return lines;
 }
+
+export const show = (value) => (typeof value === 'string' && /^[\w ./-]+$/u.test(value) ? value : JSON.stringify(value) ?? 'not visible');
+
+export const describeLine = ({ key, result, live, expected }) => `${result}: ${key}${expected === undefined ? '' : ` is ${show(live)}, expected ${show(expected)}`}`;

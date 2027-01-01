@@ -37,7 +37,8 @@
 // (`{a,b}`, `{a..b}`; not `${...}`) is denied. zsh `=cmd` runs the program `cmd`. `<<` inside
 // arithmetic (`((...))`, `$((...))`, `$[...]`) is not a here-document. `$'...'` escapes are
 // decoded as bash does, and `$"..."` is quoted like `"..."`. Input nested deeper than MAX_DEPTH is
-// denied as uninspectable. It is a guard against mistakes, not a sandbox: values built at run time
+// denied as uninspectable. `scripts/repository/cli.mjs create` and `apply`, run directly or with node and its
+// relatives, also behind another program (`caffeinate -i node ...`), are denied; `check` is not. It is a guard against mistakes, not a sandbox: values built at run time
 // (for example `g=git; $g push`) are not resolved.
 
 import { realpathSync } from 'node:fs';
@@ -93,6 +94,10 @@ const MCP_DENIED_TOOLS = new Set(['mcp__ccd_host__discard_kept_worktree', 'mcp__
 const MCP_DEFAULT_DENY_SERVERS = new Set(['ccd_session', 'ccd_session_mgmt', 'terminal']);
 // Programs whose stdin text a following `| sh` runs as a script.
 const STDIN_SOURCES = new Set(['cat', 'echo', 'printf']);
+// Programs that run a script file: `scripts/repository/cli.mjs create` and `apply` are denied under them.
+const RUNNERS = /^(?:node(?:js)?[\d.-]*|bun|deno|tsx|npx|npm|pnpm|yarn)$/;
+// Programs that only read or print their words, so a runner among these words does not run.
+const MENTIONS = /^(?:cat|echo|grep|printf|rg)$/;
 // stdinScript result for stdin text that is built at run time (denied).
 const RUNTIME = false;
 
@@ -859,6 +864,25 @@ function ghReason(tokens) {
   return GH_READ_ACTIONS.has(action) || action.endsWith('-list') ? null : `gh ${group} ${action}`;
 }
 
+// `scripts/repository/cli.mjs create` and `apply` change GitHub; `check` only reads. The program is known by the end of its
+// path, in any letter case, with globs and brace expansions. A bare `cli.mjs` counts too, because the folder of an earlier
+// `cd` is not followed.
+function isRepositoryProgram(token) {
+  const words = braceWords(token.toLowerCase());
+  return words === null || words.some((word) => {
+    const parts = pathParts(word);
+    return parts.length > 0 && globMatches(parts.at(-1), 'cli.mjs') && (parts.length === 1 || globMatches(parts.at(-2), 'repository'));
+  });
+}
+
+function repositoryReason(words) {
+  if (MENTIONS.test(commandName(words[0]))) return null;
+  const runner = words.findIndex((word) => RUNNERS.test(commandName(word)));
+  const at = words.findIndex((word, k) => (k === 0 || (runner >= 0 && runner < k)) && isRepositoryProgram(word)
+    && braceWords(words[k + 1] ?? '')?.every((next) => next !== 'create' && next !== 'apply') !== true);
+  return at < 0 ? null : 'scripts/repository/cli.mjs create or apply';
+}
+
 export function bashReason(command, depth = 0) {
   for (const raw of parse(command, depth)) {
     if (raw[0] === TOO_DEEP) return `command nested deeper than ${MAX_DEPTH} levels (uninspectable)`;
@@ -881,7 +905,7 @@ export function bashReason(command, depth = 0) {
     if (words.length === 0) continue;
     if (hasBraceExpansion(words[0])) return 'command name built by brace expansion (uninspectable)';
     const program = commandName(words[0]);
-    const reason = program === 'git' ? gitReason(words) : program === 'gh' ? ghReason(words) : null;
+    const reason = program === 'git' ? gitReason(words) : program === 'gh' ? ghReason(words) : repositoryReason(words);
     if (reason) return reason;
   }
   return null;
