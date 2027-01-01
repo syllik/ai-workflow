@@ -1,6 +1,6 @@
 # Repository standard
 
-How a repository of syllik looks and is set up. The settings are in [`standard.yaml`](../standard.yaml); this page has
+How syllik repositories look and are set up. The settings are in [`standard.yaml`](../standard.yaml); this page has
 the rules for texts and pictures. The order of work for a new project is in [new-repository.md](new-repository.md).
 ChipIn repositories follow [their own rules](https://github.com/ChipIn-one/.github/blob/master/docs/workflow/onboarding.md).
 

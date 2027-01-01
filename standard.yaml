@@ -32,7 +32,7 @@ defaults:
     - { name: question, color: d876e3, description: More information is needed }
     - { name: good first issue, color: 7057ff, description: Good for a first contribution }
     - { name: help wanted, color: '008672', description: Help is welcome }
-    - { name: waits-owner, color: fbca04, description: Waits for an answer of the owner }
+    - { name: waits-owner, color: fbca04, description: Waits for an answer from the owner }
   # Free only for public repositories. For a private one `check` says "not available" and goes on.
   publicOnly:
     branchRules:
@@ -40,11 +40,11 @@ defaults:
       approvals: 0 # one maintainer: GitHub does not let authors approve their own pull request
       resolvedThreadsRequired: true
       requiredCheck: ci
-      upToDateBranchRequired: false
+      upToDateBranchRequired: true
       linearHistory: true
       forcePush: false
       deletion: false
-      bypass: none
+      bypass: []
     security:
       secretScanning: true
       pushProtection: true
@@ -60,21 +60,23 @@ limits:
 # Archived repositories and forks are always left out. Here: active public repositories that are not changed.
 skip:
   - syllik/deep-dark-factory
+  - syllik/gpg-signed-commits # goes to the archive
 
-# Public repositories: what differs from the defaults, and the texts that GitHub shows.
+# Public repositories: the texts that GitHub shows, and `overrides` with the same keys as `defaults`.
+# `null` switches a setting off. `topics: []` means no topics, and `limits.topics` does not apply.
 repositories:
   - repository: syllik/ai-workflow
     description: Rules, agents and hooks for running many AI coding sessions across GitHub repositories, with a human who merges
     homepage: ''
     topics: [ai-agents, claude-code, developer-workflow, prompt-engineering, code-review, automation]
-    requiredCheck: verify
+    overrides: { publicOnly: { branchRules: { requiredCheck: verify } } }
   - repository: syllik/the-library-we-built
     description: A short manifesto about artificial intelligence in 100 languages
     homepage: ''
     topics: [manifesto, artificial-intelligence, ai-ethics, translation, multilingual, human-ai]
-    requiredCheck: none # no CI yet
+    overrides: { publicOnly: { branchRules: { requiredCheck: null } } } # no CI yet
   - repository: syllik/syllik
     description: Projects, links, open-source work, and support.
     homepage: https://syllik.dev
-    topics: none # the profile page is not a project
-    requiredCheck: profile-ci
+    topics: [] # the profile page is not a project
+    overrides: { publicOnly: { branchRules: { requiredCheck: profile-ci } } }
