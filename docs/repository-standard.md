@@ -56,6 +56,32 @@ stars.
 
 The contact address in these files is hi@syllik.dev.
 
+## Check a repository
+
+```sh
+node scripts/repository/cli.mjs check
+node scripts/repository/cli.mjs check --repository syllik/<name>
+```
+
+The command compares GitHub with `standard.yaml`, the table above and the managed blocks of `AGENTS.md` and `CLAUDE.md`. It
+only reads. It needs `gh` with the login of the owner; another login does not see all settings. `--standard <path>` takes
+another settings file. Lines that are `ok` are only counted.
+
+| Result | Meaning |
+| --- | --- |
+| `ok` | as in the standard |
+| `differs` | not as in the standard |
+| `stricter` | safer than the standard; leave it |
+| `not available` | the GitHub plan does not have it for a private repository |
+| `by hand` | look at it in the browser: another default branch, the picture for links |
+
+Exit code: 0 nothing differs, 1 something differs, 2 error. The output has names of private repositories: do not copy it to
+a public place.
+
+Nothing sends changed managed blocks to the repositories yet. They are links to the rules in this repository, so a changed
+rule is valid everywhere at once. A command for that is needed only when the text of a block itself changes; `check` then
+shows `old` for each block.
+
 ## Releases and first tasks
 
 - A project that people can use has releases: a tag such as `v1.0.0` and notes for its users.
