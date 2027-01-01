@@ -25,7 +25,7 @@ const trustedSource = s => ({
 });
 const verifyCoverage = data => validateContextCoverage(data, trustedSource);
 const coverage = (overrides = {}) => ({ sources: [source()], expectedSources: [source()], mandatorySourceIds: [id], requirementIds: ['REQ-1'], acceptanceIds: ['ACC-1'], declaredDependencies: [], ...overrides });
-const handoff = { contractVersion: 2, repository: 'syllik/life-ops-bot' };
+const handoff = { contractVersion: 2, repository: 'syllik/sample-bot' };
 const checkpointPayload = () => ({
   contractVersion: 2, contextPolicyVersion: 2, policySha: sha40, baseSha: sha40, headSha: sha40,
   repository: handoff.repository, approval: { reference: 'owner-record' }, allowedPaths: ['FLOW.md'],
@@ -269,7 +269,7 @@ test('checkpoint resume accepts GitHub repository casing differences in top-leve
   const checkpoint = signContextCheckpoint(payload, secret);
   const current = checkpointRuntime({
     ...payload,
-    repository: 'SYLLIK/LIFE-OPS-BOT',
+    repository: 'SYLLIK/SAMPLE-BOT',
     sources: payload.sources.map(entry => ({ ...entry, repository: entry.repository.toUpperCase() })).reverse()
   });
   assert.deepEqual(verifyContextCheckpoint(checkpoint, secret, current), { valid: true, findings: [] });

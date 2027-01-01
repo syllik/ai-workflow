@@ -33,11 +33,6 @@ gitLifecycle:
       branchState: canonical
       defaultBranch: master
       integrationBranch: master
-    - repository: syllik/Zero-Touch-DCA
-      deploymentProfile: none
-      branchState: canonical
-      defaultBranch: master
-      integrationBranch: master
     - repository: syllik/deep-dark-factory
       deploymentProfile: none
       branchState: canonical
@@ -84,14 +79,6 @@ projects:
     repository: syllik/the-library-we-built
     localPath: syllik/the-library-we-built
     group: profile
-    access: managed
-    status: active
-    integrationBranch: master
-    contextPath: .ai/context.md
-  - id: syllik/life-ops
-    repository: syllik/life-ops
-    localPath: syllik/life-ops
-    group: personal
     access: managed
     status: active
     integrationBranch: master
@@ -163,20 +150,4 @@ projects:
     access: managed
     status: active
     integrationBranch: main
-    contextPath: .ai/context.md
-  - id: syllik/Zero-Touch-DCA
-    repository: syllik/Zero-Touch-DCA
-    localPath: syllik/Zero-Touch-DCA
-    group: products
-    access: managed
-    status: active
-    integrationBranch: master
-    contextPath: .ai/context.md
-  - id: syllik/translation-core
-    repository: syllik/translation-core
-    localPath: products/translation-core
-    group: products
-    access: managed
-    status: onboarding
-    integrationBranch: master
     contextPath: .ai/context.md

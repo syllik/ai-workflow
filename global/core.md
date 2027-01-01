@@ -1,6 +1,6 @@
 # Global core
 
-- GitHub is the only project registry; use `workspace.yaml` and never auto-discover repositories.
+- GitHub is the only project registry; use `workspace.yaml` (private projects without a record: `FLOW.md`) and never auto-discover repositories.
 - Resolve target instructions from the selected record's `integrationBranch`. Active managed projects may receive normal work; onboarding managed projects only onboarding/alignment. Read-only projects are never write targets.
 - `contextDependencies` are explicit task-scoped read-only context sources. Missing required context blocks work.
 - Read the smallest relevant context in `FLOW.md` order. After the selected role file and before target `AGENTS.md`, read `global/documentation.md`. Preserve target rules and user scope; never store secrets, credentials, `.env` content, or conversation dumps.
