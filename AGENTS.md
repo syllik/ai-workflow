@@ -44,7 +44,7 @@ project, prompt, task, or history file without a concrete reason.
 * User documentation contract: `workflow-policy`. Role files, `FLOW.md`, `AGENTS.md`, and `.ai/context.md` are not user guides; do not add emoji section markers there.
 * Do not perform unrelated refactoring.
 * Never store secrets, credentials, tokens, private keys, or `.env` contents.
-* User-facing explanations and documentation should be in English for agent-executable workflow files; retain technical identifiers in English.
+* All documentation of this repository is in English; a test refuses Cyrillic text in `*.md`.
 <!-- ai-workflow:agents-routing:start -->
 Canonical AI routing:
 1. Read the canonical workflow: https://github.com/syllik/ai-workflow/blob/HEAD/FLOW.md.

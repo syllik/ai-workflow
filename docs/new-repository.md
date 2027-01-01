@@ -5,6 +5,9 @@ request. "Owner" is the person with admin rights, "agent" prepares files and pul
 **Settings** of the organization or of the repository. Commands marked (admin) need the owner's login.
 
 How syllik repositories look (description, topics, README, files): [repository-standard.md](repository-standard.md).
+For a repository of `syllik`, the programs `create` and `apply` do the settings of steps 2 to 4, by the rules in
+[`global/core.md`](../global/core.md). There step 5 is done once, when the programs are tried; later `check` reads the live
+rules.
 
 ## 1. Organization, once
 
@@ -43,7 +46,7 @@ gh api orgs/<org>/actions/permissions/workflow --jq '.default_workflow_permissio
 
 | Set | Who | Check |
 | --- | --- | --- |
-| License and the repository itself ([README](../README.md), "Создать проект") | owner chooses, agent adds the file | `LICENSE` or a rights notice is in the first commit |
+| License and the repository itself ([README](../README.md), "Create a project") | owner chooses, agent adds the file | `LICENSE` or a rights notice is there before any project content |
 | Secrets are stopped before the push: 2.1 to 2.4 below | each developer: 2.1; agent: 2.2; owner: 2.3 | the `.env` test in [step 5](#5-test-pull-request) |
 | `AGENTS.md` with the paths where a human decides: 2.5 below | agent; owner confirms the list | the list names real paths of this repository |
 
