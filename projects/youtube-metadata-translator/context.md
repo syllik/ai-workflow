@@ -6,28 +6,28 @@
 
 ## Purpose
 
-Инструменты для подготовки, проверки и публикации YouTube video metadata и
+Tools for preparing, checking and publishing YouTube video metadata and
 localizations.
 
 ## Current state
 
-Source of truth — актуальный default branch target repository. Этот context не
-является копией его README, кода или текущего Git diff.
+The source of truth is the current default branch of the target repository. This context is not
+a copy of its README, code or current Git diff.
 
 ## Architecture and conventions
 
-Устойчивые conventions и границы компонентов фиксируются только после проверки
-target repository. Для конкретной задачи сначала читайте его `AGENTS.md` и
-другие repository-local instructions, если они существуют.
+Stable conventions and component boundaries are recorded only after checking the
+target repository. For a specific task, first read its `AGENTS.md` and
+other repository-local instructions, if they exist.
 
 ## Workflow constraints
 
-- Не сохранять credentials, tokens, private keys или содержимое `.env`.
-- Не расширять scope и не дублировать обязанности других систем без решения Sol.
-- Проверять актуальные tests, validation и publish constraints в target repository.
+- Do not save credentials, tokens, private keys or `.env` contents.
+- Do not expand scope and do not duplicate the responsibilities of other systems without a decision by Sol.
+- Check current tests, validation and publish constraints in the target repository.
 
 ## Canonical files in target repository
 
-- `AGENTS.md` и другие local instructions — правила работы.
-- `README.md` — пользовательское описание и entry points, если файл существует.
-- Текущий код, tests и configuration — источник фактического состояния.
+- `AGENTS.md` and other local instructions — work rules.
+- `README.md` — user description and entry points, if the file exists.
+- Current code, tests and configuration — the source of the actual state.

@@ -15,27 +15,13 @@ const reusableAgentFiles = [
 ];
 
 const documents = execFileSync('git', ['ls-files', '-z', '--', '*.md'], { encoding: 'utf8' }).split('\0').filter(Boolean);
-// Old files that are still in Russian. Take a file off the list when it is translated; add none.
-const notTranslatedYet = [
-    '.ai/tasks/github-rooted-agent-architecture/plan.md',
-    '.ai/tasks/github-rooted-workflow-foundation-correction-2/plan.md',
-    '.ai/tasks/github-rooted-workflow-foundation-correction-3/plan.md',
-    '.ai/tasks/github-rooted-workflow-foundation-correction-4/plan.md',
-    '.ai/tasks/github-rooted-workflow-foundation-correction/plan.md',
-    '.ai/tasks/github-rooted-workflow-foundation/plan.md',
-    'projects/gpg-signed-commits/context.md',
-    'projects/syllik/tasks/workspace-navigation/plan.md',
-    'projects/syllik/tasks/workspace-navigation/prompt.md',
-    'projects/syllik/tasks/workspace-navigation/result.md',
-    'projects/youtube-metadata-translator/context.md'
-];
 
 function text(filePath) { return readFileSync(filePath, 'utf8'); }
 
 describe('workflow documentation', () => {
   test('has all documentation in English', () => {
     const cyrillic = documents.filter((filePath) => /\p{Script=Cyrillic}/u.test(text(filePath)));
-    assert.deepEqual(cyrillic, notTranslatedYet);
+    assert.deepEqual(cyrillic, []);
   });
 
   test('routes through the provider-independent role index', () => {

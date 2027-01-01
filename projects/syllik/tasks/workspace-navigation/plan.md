@@ -1,8 +1,8 @@
 # Workspace navigation Implementation Plan
 
-**Goal:** Организовать approved independent repositories в purpose-first структуру `~/Desktop/Work`, переименовать ровно два GitHub repositories и создать canonical profile/workflow navigation.
+**Goal:** Organize the approved independent repositories into a purpose-first structure `~/Desktop/Work`, rename exactly two GitHub repositories and create canonical profile/workflow navigation.
 
-**Architecture:** Каждый leaf directory остаётся самостоятельным Git repository со своим `.git`, history, branches, remotes, visibility и workflow. Profile repository `syllik/syllik` является навигационной точкой; `syllik/ai-workflow` хранит canonical workflow и persisted task state. Monorepo и Git submodules не создаются.
+**Architecture:** Each leaf directory remains an independent Git repository with its own `.git`, history, branches, remotes, visibility and workflow. The profile repository `syllik/syllik` is the navigation point; `syllik/ai-workflow` stores the canonical workflow and persisted task state. Monorepo and Git submodules are not created.
 
 **Tech Stack:** Local filesystem, Git, authenticated GitHub CLI `gh`, Markdown documentation.
 
@@ -11,12 +11,12 @@
 ## Global Constraints
 
 - Canonical local root: `~/Desktop/Work`.
-- Approved purpose-first structure и repository mapping копируются из task prompt.
-- Разрешены ровно два GitHub rename; visibility, default branches и прочие settings не изменяются.
-- Запрещены direct push в protected/integration branches, merge, auto-merge, force push, delete branch и destructive cleanup.
+- The approved purpose-first structure and repository mapping are copied from the task prompt.
+- Exactly two GitHub renames are allowed; visibility, default branches and other settings are not changed.
+- Forbidden: direct push to protected/integration branches, merge, auto-merge, force push, delete branch and destructive cleanup.
 - Excluded repositories are not moved, edited, renamed, archived or documented.
-- Documentation language: новая profile/workspace documentation — English; итоговый отчёт — Russian.
-- Recovery refs остаются local-only и не push’нуты.
+- Documentation language: new profile/workspace documentation — English; final report — Russian.
+- Recovery refs stay local-only and are not pushed.
 
 ---
 

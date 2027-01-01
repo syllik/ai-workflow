@@ -6,27 +6,27 @@
 
 ## Purpose
 
-Проект, связанный с настройкой и использованием GPG-signed Git commits.
+A project related to setting up and using GPG-signed Git commits.
 
 ## Current state
 
-Source of truth — актуальный default branch target repository. Этот context не
-содержит копию README, кода, ключей или credentials.
+The source of truth is the current default branch of the target repository. This context does not
+contain a copy of the README, code, keys or credentials.
 
 ## Architecture and conventions
 
-Актуальные conventions и supported workflow определяются по target repository
-для конкретной задачи. Не фиксируйте догадки как project context.
+Current conventions and the supported workflow are determined from the target repository
+for a specific task. Do not record guesses as project context.
 
 ## Workflow constraints
 
-- Никогда не сохранять private keys, passphrases, tokens, credentials или `.env`.
-- Перед изменениями читать target `AGENTS.md` и другие repository-local instructions.
-- Проверять инструкции по signing и verification непосредственно в target repository.
+- Never save private keys, passphrases, tokens, credentials or `.env`.
+- Before changes, read the target `AGENTS.md` and other repository-local instructions.
+- Check signing and verification instructions directly in the target repository.
 - No subagents in this project.
 
 ## Canonical files in target repository
 
-- `AGENTS.md` и другие local instructions — правила работы, если они существуют.
-- `README.md` — setup и usage, если файл существует.
-- Текущие scripts, configuration и tests — источник фактического состояния.
+- `AGENTS.md` and other local instructions — work rules, if they exist.
+- `README.md` — setup and usage, if the file exists.
+- Current scripts, configuration and tests — the source of the actual state.

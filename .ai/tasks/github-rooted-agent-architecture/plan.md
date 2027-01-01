@@ -1,33 +1,33 @@
-# Архитектура GitHub-rooted AI workflow
+# Architecture of the GitHub-rooted AI workflow
 
-**Статус:** утверждено пользователем  
-**Дата:** 2026-09-03  
-**Target repository:** `syllik/ai-workflow`  
+**Status:** approved by the user\
+**Date:** 2026-09-03\
+**Target repository:** `syllik/ai-workflow`\
 **Task:** `github-rooted-agent-architecture`
 
-## Цель
+## Goal
 
-Сделать `https://github.com/syllik` постоянной и достаточной точкой входа для GPT-5.6 Sol. Sol выполняет архитектуру, planning, research и validation, используя текущую задачу и канонические GitHub-файлы, затем передаёт immutable execution contract локальному Luna xhigh через GitHub Issue queue.
+Make `https://github.com/syllik` a permanent and sufficient entry point for GPT-5.6 Sol. Sol performs architecture, planning, research and validation using the current task and canonical GitHub files, then hands an immutable execution contract to the local Luna xhigh through the GitHub Issue queue.
 
-Встроенная GPT memory не является источником истины и не должна требоваться для работы. В GitHub сохраняются только workflow, технические решения и контексты проектов. Личная память, разговоры и чувствительные сведения исключены.
+Built-in GPT memory is not a source of truth and must not be required for work. Only workflow, technical decisions and project contexts are saved in GitHub. Personal memory, conversations and sensitive information are excluded.
 
-## Основные решения
+## Main decisions
 
-- Один Git repository является одной project unit.
-- `syllik/syllik` — публичная входная точка и human navigation.
-- `syllik/ai-workflow` — global workflow, manifest, templates, generator и validator.
-- Каждый writable target repository владеет своим project context, decisions и task history.
-- Новый repository добавляется только после явного подтверждения пользователя.
-- Все approved writable repositories получают единый AI contract.
-- `ChipIn-one/chipin-backend` имеет строгий режим `read-only`.
-- Subagents запрещены.
-- Monorepo и Git submodules не используются.
-- Human выполняет merge; Luna никогда не merge и не включает auto-merge.
-- Trello может быть только необязательным зеркалом, но не source of truth.
+- One Git repository is one project unit.
+- `syllik/syllik` — public entry point and human navigation.
+- `syllik/ai-workflow` — global workflow, manifest, templates, generator and validator.
+- Each writable target repository owns its project context, decisions and task history.
+- A new repository is added only after explicit confirmation from the user.
+- All approved writable repositories get a single AI contract.
+- `ChipIn-one/chipin-backend` has a strict `read-only` mode.
+- Subagents are forbidden.
+- Monorepo and Git submodules are not used.
+- Human performs the merge; Luna never merges and does not enable auto-merge.
+- Trello may be only an optional mirror, not a source of truth.
 
-## Вход и маршрутизация
+## Entry and routing
 
-Постоянный bootstrap:
+Permanent bootstrap:
 
 ```text
 https://github.com/syllik + user task
@@ -38,13 +38,13 @@ https://github.com/syllik + user task
 → target .ai/context.md
 ```
 
-`syllik/syllik/README.md` содержит заметную ссылку `🤖 AI entry point`. Короткий `AI.md` направляет Sol в `ai-workflow/FLOW.md` и запрещает предполагать наличие conversation history или встроенной памяти.
+`syllik/syllik/README.md` contains a prominent `🤖 AI entry point` link. The short `AI.md` directs Sol to `ai-workflow/FLOW.md` and forbids assuming that conversation history or built-in memory exists.
 
-Sol загружает только сведения, необходимые выбранному target. Он не читает все projects, decisions, tasks или repositories.
+Sol loads only the information necessary for the selected target. It does not read all projects, decisions, tasks or repositories.
 
-## Владение файлами
+## File ownership
 
-`syllik/ai-workflow` хранит:
+`syllik/ai-workflow` stores:
 
 ```text
 FLOW.md
@@ -54,9 +54,9 @@ templates/
 scripts/
 ```
 
-Project facts и новые task histories в центральном repository не хранятся.
+Project facts and new task histories are not stored in the central repository.
 
-Каждый `managed` repository хранит:
+Each `managed` repository stores:
 
 ```text
 AGENTS.md
@@ -70,125 +70,125 @@ AGENTS.md
     └── result.md
 ```
 
-Назначение:
+Purpose:
 
-- `plan.md` — утверждённый план на русском языке только для пользователя.
-- `prompt.md` — self-contained English execution contract для Luna.
-- `state.md` — короткий English mutable checkpoint для resume.
-- `result.md` — English terminal outcome до `READY_FOR_HUMAN_MERGE`.
+- `plan.md` — approved plan in Russian, only for the user.
+- `prompt.md` — self-contained English execution contract for Luna.
+- `state.md` — short English mutable checkpoint for resume.
+- `result.md` — English terminal outcome up to `READY_FOR_HUMAN_MERGE`.
 
-Luna не читает `plan.md`. При resume она читает `prompt.md`, `state.md` и проверяет фактическое состояние Git.
+Luna does not read `plan.md`. On resume it reads `prompt.md`, `state.md` and checks the actual state of Git.
 
-Existing `AGENTS.md` не перезаписывается. Generator управляет только компактным routing block и сохраняет repository-local rules.
+An existing `AGENTS.md` is not overwritten. The generator manages only a compact routing block and keeps repository-local rules.
 
 ## Canonical manifest
 
-`workspace.yaml` — единственный источник intended workspace mapping. Одна запись содержит:
+`workspace.yaml` — the only source of the intended workspace mapping. One record contains:
 
-- стабильный `id`;
-- canonical `repository` в формате `owner/name`;
-- `localPath` относительно `~/Desktop/WORK`;
+- a stable `id`;
+- canonical `repository` in the format `owner/name`;
+- `localPath` relative to `~/Desktop/WORK`;
 - purpose-first `group`;
 - `access: managed | read-only`;
 - `status: onboarding | active`;
-- `contextPath: .ai/context.md` только для `managed`.
+- `contextPath: .ai/context.md` only for `managed`.
 
-Default branch, integration branch, completion gates и project-specific conventions хранятся в target `.ai/context.md`, а не дублируются в manifest.
+Default branch, integration branch, completion gates and project-specific conventions are stored in the target `.ai/context.md`, not duplicated in the manifest.
 
-Новый approved managed repository начинается со `status: onboarding`: generator может подготовить contract, но runner не принимает для него задачи. После merge onboarding PR и успешной проверки status меняется на `active`. Queue разрешена только для `access: managed` вместе со `status: active`.
+A new approved managed repository starts with `status: onboarding`: the generator may prepare the contract, but the runner does not accept tasks for it. After the onboarding PR is merged and a check succeeds, the status changes to `active`. Queue is allowed only for `access: managed` together with `status: active`.
 
-Repositories вне explicit allowlist не обнаруживаются и не добавляются автоматически. Tangem repositories и любые другие excluded repositories не перемещаются, не изменяются и не документируются новым workflow.
+Repositories outside the explicit allowlist are not discovered and not added automatically. Tangem repositories and any other excluded repositories are not moved, changed or documented by the new workflow.
 
 ## Read-only backend
 
-Для `ChipIn-one/chipin-backend`:
+For `ChipIn-one/chipin-backend`:
 
-- Sol может выполнять только необходимое чтение;
-- generator не создаёт `.ai/` и не меняет `AGENTS.md`;
-- runner отклоняет backend как write target до платного запуска;
-- Luna не создаёт branch, files, commit, push, PR или Issue в backend;
-- backend repository остаётся единственным источником его фактического состояния;
-- отдельная копия backend technical memory не создаётся.
+- Sol may perform only necessary reading;
+- the generator does not create `.ai/` and does not change `AGENTS.md`;
+- the runner rejects backend as a write target before a paid run;
+- Luna does not create a branch, files, commit, push, PR or Issue in backend;
+- the backend repository remains the only source of its actual state;
+- no separate copy of backend technical memory is created.
 
-## Воспроизводимость workspace
+## Workspace reproducibility
 
-Generator в `syllik/ai-workflow` предоставляет:
+The generator in `syllik/ai-workflow` provides:
 
-- `workspace check` — schema, duplicates, routes, budgets и generated drift;
-- `workspace plan` — read-only перечень предполагаемых операций;
-- `workspace apply` — clone отсутствующих allowlisted repositories и scaffold отсутствующего managed AI contract.
+- `workspace check` — schema, duplicates, routes, budgets and generated drift;
+- `workspace plan` — read-only list of intended operations;
+- `workspace apply` — clone of missing allowlisted repositories and scaffold of a missing managed AI contract.
 
 `workspace apply`:
 
-- работает только по explicit manifest;
-- не выполняет delete, move, reset, clean, stash или overwrite;
-- останавливается при path, remote, branch или worktree collision;
-- не изменяет `read-only` repositories;
-- не заменяет заполненные context/decisions;
-- является idempotent: повторный запуск на согласованном workspace не создаёт diff.
+- works only from the explicit manifest;
+- does not perform delete, move, reset, clean, stash or overwrite;
+- stops on a path, remote, branch or worktree collision;
+- does not change `read-only` repositories;
+- does not replace filled context/decisions;
+- is idempotent: a repeated run on a consistent workspace creates no diff.
 
-Profile navigation и компактный project index генерируются из manifest и не редактируются вручную.
+Profile navigation and the compact project index are generated from the manifest and are not edited by hand.
 
 ## Lazy-loading contract
 
-Sol читает:
+Sol reads:
 
 1. profile `AI.md`;
 2. `ai-workflow/FLOW.md`;
 3. matching manifest entry;
 4. global architect rules;
-5. target `AGENTS.md` и `.ai/context.md`;
-6. только relevant decisions и repository files.
+5. target `AGENTS.md` and `.ai/context.md`;
+6. only relevant decisions and repository files.
 
-Luna читает:
+Luna reads:
 
 1. target `AGENTS.md`;
 2. task `prompt.md`;
-3. `state.md` только при resume;
-4. указанные code areas и полный task-owned diff.
+3. `state.md` only on resume;
+4. the indicated code areas and the full task-owned diff.
 
-Luna не читает весь manifest, global storage, human `plan.md` или task history.
+Luna does not read the whole manifest, global storage, human `plan.md` or task history.
 
 ## Hard context budgets
 
-Validator измеряет UTF-8 bytes и блокирует queue handoff при превышении:
+The validator measures UTF-8 bytes and blocks the queue handoff on exceeding:
 
 | Artifact | Maximum |
 | --- | ---: |
 | profile `AI.md` | 1 KB |
 | `FLOW.md` | 2 KB |
-| один global role file | 6 KB |
-| managed routing block в `AGENTS.md` | 1 KB |
+| one global role file | 6 KB |
+| managed routing block in `AGENTS.md` | 1 KB |
 | `.ai/context.md` | 8 KB |
-| один decision record | 4 KB |
+| one decision record | 4 KB |
 | `prompt.md` | 8 KB |
 | `state.md` | 2 KB |
 | `result.md` | 4 KB |
 | human-only `plan.md` | 16 KB |
 
-Превышение устраняется удалением дублирования или разделением на адресные файлы. Разделение не разрешает агенту читать все fragments автоматически.
+An excess is removed by deleting duplication or splitting into addressable files. Splitting does not allow an agent to read all fragments automatically.
 
-Если доступный context window можно оценить, Sol предупреждает пользователя примерно на 70%, сохраняет уже утверждённое состояние в GitHub и не полагается на дальнейшую историю разговора.
+If the available context window can be estimated, Sol warns the user at about 70%, saves the already approved state to GitHub and does not rely on further conversation history.
 
-## Risk classification и approval
+## Risk classification and approval
 
-Sol присваивает один режим:
+Sol assigns one mode:
 
-- `routine` — bounded изменение внутри существующей архитектуры; handoff публикуется без отдельного approval;
-- `approval-required` — пользователь сначала утверждает русский plan.
+- `routine` — bounded change within the existing architecture; the handoff is published without separate approval;
+- `approval-required` — the user first approves the Russian plan.
 
-`approval-required` обязателен при изменении architecture, public API, auth/security, data или migrations, dependencies, CI/deployment, нескольких repositories, destructive operations или неопределённом scope.
+`approval-required` is mandatory for changes to architecture, public API, auth/security, data or migrations, dependencies, CI/deployment, several repositories, destructive operations or undefined scope.
 
-После необходимого approval Sol автоматически:
+After the necessary approval Sol automatically:
 
-1. создаёт authorized task branch;
-2. записывает `plan.md`, `prompt.md` и начальный `state.md`;
-3. фиксирует immutable handoff commit;
-4. создаёт центральную queue Issue.
+1. creates the authorized task branch;
+2. writes `plan.md`, `prompt.md` and the initial `state.md`;
+3. records the immutable handoff commit;
+4. creates the central queue Issue.
 
 ## Queue contract
 
-Центральная Issue в `syllik/codex-local-runner` содержит только:
+The central Issue in `syllik/codex-local-runner` contains only:
 
 ```yaml
 task: <task-id>
@@ -198,73 +198,73 @@ handoffCommit: <immutable-sha>
 prompt: .ai/tasks/<task-id>/prompt.md
 ```
 
-До платного запуска runner проверяет:
+Before a paid run the runner checks:
 
-- target имеет manifest `access: managed` и `status: active`;
-- SHA, branch и prompt существуют и согласованы;
-- base не устарел;
-- hard budgets соблюдены;
-- task ещё не claimed;
-- target не является `read-only`.
+- the target has manifest `access: managed` and `status: active`;
+- SHA, branch and prompt exist and are consistent;
+- the base is not stale;
+- hard budgets are met;
+- the task is not yet claimed;
+- the target is not `read-only`.
 
-Claim выполняется атомарно: `agent:ready → agent:running`. На одну постановку разрешена ровно одна Luna xhigh execution; автоматического retry нет.
+Claim is performed atomically: `agent:ready → agent:running`. Exactly one Luna xhigh execution is allowed per queuing; there is no automatic retry.
 
 ## Luna lifecycle
 
 Luna:
 
-1. потребляет утверждённый prompt без broad replanning;
-2. сохраняет unrelated work;
-3. обновляет `state.md` только на meaningful boundaries;
-4. реализует bounded scope;
-5. выполняет targeted checks и full local completion gate;
-6. просматривает полный task-owned diff;
-7. stage/commit/push выполняет только в authorized task branch;
-8. открывает или обновляет PR в явно заданную integration branch;
-9. проверяет required remote CI;
-10. останавливается на `READY_FOR_HUMAN_MERGE`.
+1. consumes the approved prompt without broad replanning;
+2. preserves unrelated work;
+3. updates `state.md` only at meaningful boundaries;
+4. implements the bounded scope;
+5. runs targeted checks and the full local completion gate;
+6. reviews the full task-owned diff;
+7. performs stage/commit/push only in the authorized task branch;
+8. opens or updates a PR into the explicitly set integration branch;
+9. checks the required remote CI;
+10. stops at `READY_FOR_HUMAN_MERGE`.
 
-Luna никогда не push напрямую в protected integration/release branches, не merge и не включает auto-merge.
+Luna never pushes directly to protected integration/release branches, does not merge and does not enable auto-merge.
 
-При stale base, contract mismatch, неоднозначности, невозможности доказать GitHub transition или failure после одного obvious bounded task-local fix runner выполняет safe stop. Возобновление требует явного решения Sol или пользователя.
+On stale base, contract mismatch, ambiguity, inability to prove a GitHub transition or a failure after one obvious bounded task-local fix, the runner performs a safe stop. Resuming requires an explicit decision by Sol or the user.
 
-Task MD state заканчивается на `READY_FOR_HUMAN_MERGE`. После human merge GitHub PR/Issue является единственным источником фактического статуса. Queue Issue закрывается без переписывания task files.
+Task MD state ends at `READY_FOR_HUMAN_MERGE`. After the human merge the GitHub PR/Issue is the only source of the actual status. The queue Issue is closed without rewriting task files.
 
-## Поэтапный rollout
+## Phased rollout
 
 ### Phase 1A — Workflow foundation
 
-В `syllik/ai-workflow`:
+In `syllik/ai-workflow`:
 
-- добавить manifest, global role files, generator и validator;
-- добавить новый `.ai/` contract;
-- временно оставить старое `projects/` как явно не загружаемый legacy storage;
-- подготовить deterministic profile/workspace outputs from manifest.
+- add the manifest, global role files, generator and validator;
+- add the new `.ai/` contract;
+- temporarily keep the old `projects/` as explicitly not loaded legacy storage;
+- prepare deterministic profile/workspace outputs from manifest.
 
-Phase 1A выполняется одной ручной Luna xhigh session и отдельным PR.
+Phase 1A is performed by one manual Luna xhigh session and a separate PR.
 
 ### Phase 1B — Profile entry
 
-В `syllik/syllik`:
+In `syllik/syllik`:
 
-- добавить profile `AI.md`;
-- применить generated profile/workspace navigation;
-- проверить, что `https://github.com/syllik` детерминированно ведёт в новый workflow.
+- add the profile `AI.md`;
+- apply the generated profile/workspace navigation;
+- check that `https://github.com/syllik` leads deterministically to the new workflow.
 
-Phase 1B выполняется второй ручной Luna xhigh session и отдельным PR после human merge Phase 1A. Текущий runner не используется, поскольку он ещё привязан к `chipin-frontend`.
+Phase 1B is performed by a second manual Luna xhigh session and a separate PR after the human merge of Phase 1A. The current runner is not used because it is still tied to `chipin-frontend`.
 
 ### Phase 2 — Generalize runner
 
-- убрать fixed target;
-- реализовать immutable Issue contract;
-- разрешать только manifest `managed` targets;
-- проверять budgets, base SHA, branch и prompt;
-- довести lifecycle до push, PR, required CI и `READY_FOR_HUMAN_MERGE`;
-- сохранить single-run, safe-stop, no-merge и no-auto-merge invariants.
+- remove the fixed target;
+- implement the immutable Issue contract;
+- allow only manifest `managed` targets;
+- check budgets, base SHA, branch and prompt;
+- carry the lifecycle through to push, PR, required CI and `READY_FOR_HUMAN_MERGE`;
+- keep the single-run, safe-stop, no-merge and no-auto-merge invariants.
 
 ### Phase 3 — Repository onboarding
 
-Создать отдельный onboarding PR для каждого writable repository:
+Create a separate onboarding PR for each writable repository:
 
 - `syllik/syllik`;
 - `syllik/ai-workflow`;
@@ -274,41 +274,41 @@ Phase 1B выполняется второй ручной Luna xhigh session и 
 - `syllik/gpg-signed-commits`;
 - `ChipIn-one/chipin-frontend`.
 
-Для каждого добавляются или дополняются `AGENTS.md`, `.ai/context.md` и `.ai/decisions.md`. После подтверждённой миграции active legacy project routing удаляется из `ai-workflow`.
+For each, `AGENTS.md`, `.ai/context.md` and `.ai/decisions.md` are added or extended. After a confirmed migration the active legacy project routing is removed from `ai-workflow`.
 
-`ChipIn-one/chipin-backend` только проверяется как `read-only`; никаких write operations не выполняется.
+`ChipIn-one/chipin-backend` is only checked as `read-only`; no write operations are performed.
 
-Каждая repository task использует отдельные branch и PR. Phase 1B начинается только после фактической проверки и human merge Phase 1A; последующие phases также выполняются последовательно.
+Each repository task uses a separate branch and PR. Phase 1B starts only after the actual check and human merge of Phase 1A; the following phases are also performed sequentially.
 
 ## Verification
 
-Обязательны:
+Mandatory:
 
-- manifest schema и duplicate tests;
+- manifest schema and duplicate tests;
 - generator idempotency;
-- проверки отсутствия delete/move/overwrite;
-- negative tests для `read-only` backend;
+- checks for the absence of delete/move/overwrite;
+- negative tests for `read-only` backend;
 - generated Markdown drift check;
 - hard budget tests;
 - immutable Issue contract tests;
 - atomic claim tests;
-- stale-base rejection до Luna invocation;
-- fixture tests без изменения реальных repositories;
-- полный dry-run от profile bootstrap до точки вызова Luna;
-- bounded full diff review для каждой phase.
+- stale-base rejection before the Luna invocation;
+- fixture tests without changing real repositories;
+- a full dry-run from profile bootstrap to the point of calling Luna;
+- bounded full diff review for each phase.
 
 ## Non-goals
 
-- хранение личной GPT memory или conversation dumps;
-- автоматическое добавление GitHub repositories;
-- изменение backend;
-- изменение excluded repositories;
-- monorepo или submodules;
-- автоматические merge или auto-merge;
-- бесконтрольные retries;
-- обязательная зависимость от Trello;
-- копирование полного global workflow в каждый repository.
+- storing personal GPT memory or conversation dumps;
+- automatic addition of GitHub repositories;
+- changing backend;
+- changing excluded repositories;
+- monorepo or submodules;
+- automatic merge or auto-merge;
+- uncontrolled retries;
+- a mandatory dependency on Trello;
+- copying the full global workflow into each repository.
 
-## Критерии готовности архитектуры
+## Architecture readiness criteria
 
-Архитектура завершена, когда новый Sol session может получить только `https://github.com/syllik` и задачу, детерминированно найти target context без встроенной памяти, создать bounded immutable handoff, а generalized runner — безопасно передать его Luna. Добавление approved project выполняется одной manifest entry и безопасным generator flow; повторный `workspace apply` не создаёт изменений.
+The architecture is complete when a new Sol session can receive only `https://github.com/syllik` and a task, deterministically find the target context without built-in memory, create a bounded immutable handoff, and the generalized runner can safely hand it to Luna. Adding an approved project is done with one manifest entry and a safe generator flow; a repeated `workspace apply` creates no changes.
