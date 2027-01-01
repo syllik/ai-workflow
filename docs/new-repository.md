@@ -152,7 +152,7 @@ covers the whole ruleset, a red check too, so the owner looks at the checks befo
 
 Personal repositories of syllik are different: agents work there under the owner's login, and a bypass would be theirs
 too. So [`standard.yaml`](../standard.yaml) asks for 0 approvals and no bypass: nobody merges with a red check. In step 5
-the tries with an approval do not apply there.
+do the try with a failing test without the approval: the merge is `BLOCKED`, and after the repair it is allowed.
 
 | Ruleset | Rules | Check |
 | --- | --- | --- |

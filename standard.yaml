@@ -63,7 +63,8 @@ skip:
   - syllik/gpg-signed-commits # goes to the archive
 
 # Public repositories: the texts that GitHub shows, and `overrides` with the same keys as `defaults`.
-# `null` switches a setting off. `topics: []` means no topics, and `limits.topics` does not apply.
+# `null` switches a setting off; `requiredCheck: null` also drops `upToDateBranchRequired`, which GitHub keeps in the
+# same rule. `topics: []` means no topics, and `limits.topics` does not apply.
 repositories:
   - repository: syllik/ai-workflow
     description: Rules, agents and hooks for running many AI coding sessions across GitHub repositories, with a human who merges
