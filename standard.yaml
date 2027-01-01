@@ -24,15 +24,15 @@ defaults:
     defaultToken: read
     canApprovePullRequests: false
     pinToCommit: true
-  # Extra labels of a repository stay. Nothing deletes a label.
+  # The names and texts that GitHub gives a new repository, and waits-owner. Extra labels stay. Nothing deletes a label.
   labels:
-    - { name: bug, color: d73a4a, description: Something does not work }
-    - { name: enhancement, color: a2eeef, description: New feature or improvement }
-    - { name: documentation, color: 0075ca, description: Documentation only }
-    - { name: question, color: d876e3, description: More information is needed }
-    - { name: good first issue, color: 7057ff, description: Good for a first contribution }
-    - { name: help wanted, color: '008672', description: Help is welcome }
-    - { name: waits-owner, color: fbca04, description: Waits for an answer from the owner }
+    - { name: bug, color: d73a4a, description: Something isn't working }
+    - { name: enhancement, color: a2eeef, description: New feature or request }
+    - { name: documentation, color: 0075ca, description: Improvements or additions to documentation }
+    - { name: question, color: d876e3, description: Further information is requested }
+    - { name: good first issue, color: 7057ff, description: Good for newcomers }
+    - { name: help wanted, color: '008672', description: Extra attention is needed }
+    - { name: waits-owner, color: fbca04, description: Waits for the owner's answer; see the Owner question comment }
   # Free only for public repositories. For a private one `check` says "not available" and goes on.
   publicOnly:
     branchRules:
