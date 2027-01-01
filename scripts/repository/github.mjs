@@ -34,9 +34,10 @@ export function createGitHub(gh = runGh) {
     }
   }
 
-  async function request(method, path, flags = []) {
+  async function request(method, path) {
     if (method !== 'GET' || !ALLOWED_PATHS.some((allowed) => allowed.test(path))) throw new Error(`Call not allowed: ${method} ${path}`);
-    const body = await call(['api', '--method', 'GET', path, ...flags]);
+    const pages = path.endsWith('/labels?per_page=100') ? ['--paginate', '--slurp'] : [];
+    const body = await call(['api', '--method', 'GET', path, ...pages]);
     return body === '' ? null : JSON.parse(body);
   }
 
@@ -78,6 +79,11 @@ export function createGitHub(gh = runGh) {
     }
   }
 
+  async function dependabotUpdates(repository) {
+    const { enabled, paused } = await request('GET', `repos/${repository}/automated-security-fixes`);
+    return enabled && !paused;
+  }
+
   async function files(repository) {
     const tree = await request('GET', `repos/${repository}/git/trees/HEAD?recursive=1`);
     if (tree.truncated) throw new Error('GitHub did not return the full list of files');
@@ -95,11 +101,11 @@ export function createGitHub(gh = runGh) {
     const [actions, workflowToken, labels, rules, reports, alerts, updates, content] = await Promise.all([
       request('GET', `${base}/actions/permissions`),
       request('GET', `${base}/actions/permissions/workflow`),
-      request('GET', `${base}/labels?per_page=100`, ['--paginate', '--slurp']),
+      request('GET', `${base}/labels?per_page=100`),
       ruleset(repository, rulesetName),
       vulnerabilityReports(repository, repo.private),
       dependabotAlerts(repository),
-      request('GET', `${base}/automated-security-fixes`),
+      dependabotUpdates(repository),
       files(repository)
     ]);
     return {
@@ -110,10 +116,10 @@ export function createGitHub(gh = runGh) {
       ruleset: rules,
       vulnerabilityReports: reports,
       dependabotAlerts: alerts,
-      dependabotUpdates: updates.enabled,
+      dependabotUpdates: updates,
       ...content
     };
   }
 
-  return { request, list, ruleset, vulnerabilityReports, dependabotAlerts, readState };
+  return { request, list, ruleset, vulnerabilityReports, dependabotAlerts, dependabotUpdates, readState };
 }

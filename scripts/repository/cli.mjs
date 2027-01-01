@@ -1,5 +1,7 @@
 #!/usr/bin/env node
 
+import { realpathSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { DEFAULT_MANIFEST_PATH, loadManifest } from '../workspace/manifest.mjs';
 import { compare, PICTURE, RULESET_NAME } from './compare.mjs';
 import { createGitHub } from './github.mjs';
@@ -67,4 +69,4 @@ export async function run(args, { github = createGitHub(), out = console.log, er
   return totals.differs > 0 ? 1 : 0;
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) process.exitCode = await run(process.argv.slice(2));
+if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) process.exitCode = await run(process.argv.slice(2));

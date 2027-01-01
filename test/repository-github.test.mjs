@@ -67,4 +67,10 @@ describe('GitHub calls', () => {
     assert.equal(await fake({ [path]: failure('Vulnerability alerts are disabled.', 404) }).dependabotAlerts('syllik/example'), false);
     await assert.rejects(fake({}).dependabotAlerts('syllik/example'), /HTTP 404/u);
   });
+
+  test('paused Dependabot updates are off', async () => {
+    const path = 'repos/syllik/example/automated-security-fixes';
+    assert.equal(await fake({ [path]: { enabled: true, paused: false } }).dependabotUpdates('syllik/example'), true);
+    assert.equal(await fake({ [path]: { enabled: true, paused: true } }).dependabotUpdates('syllik/example'), false);
+  });
 });
